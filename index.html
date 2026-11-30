@@ -26,6 +26,9 @@
     #menu-canvas { width: 100%; height: 100%; display: block; }
     #menu-title-wrap { position: absolute; left: 0; right: 0; top: 4%; text-align: center; pointer-events: none; }
     #menu-title-art { margin: 0; line-height: 0; }
+    /* subtítulo em inglês (a arte do título tem o subtítulo em português gravado; em inglês usa title-en.png + este texto) */
+    #menu-sub-en { margin-top: 0.15em; line-height: 1; font-family: 'Titan One', sans-serif; font-size: clamp(10px, min(2.1cqw, 3.6cqh), 26px); letter-spacing: 0.04em;
+      color: #ffd34d; -webkit-text-stroke: 0.12em #3a1806; paint-order: stroke fill; text-shadow: 0 0.1em 0 #1b0b03, 0 0 0.6em rgba(255, 170, 40, 0.55); }
     #menu-title-art img {
       /* arte é 3,07× mais larga que alta: 82cqh de largura = ~27% da altura, termina antes dos botões (31%) */
       display: inline-block; width: min(66cqw, 82cqh, 900px); height: auto;
@@ -659,6 +662,10 @@
           <span>Tremor de Impacto</span>
           <button id="menu-cfg-shake" class="icon-btn px-3 py-0.5 text-[11px] font-bold toggle-on">ON</button>
         </div>
+        <div class="flex items-center justify-between" style="margin-bottom:.8em">
+          <span>Idioma</span>
+          <button id="menu-cfg-lang" class="icon-btn px-3 py-0.5 text-[11px] font-bold">Português</button>
+        </div>
         <button id="menu-cfg-back" class="menu-btn" style="width:100%">Voltar</button>
       </div>
       <div id="menu-saves" class="hidden">
@@ -1082,6 +1089,10 @@
           <div class="flex items-center justify-between">
             <span class="text-slate-300">Tremor de Impacto</span>
             <button id="btn-cfg-shake" class="icon-btn px-2.5 py-0.5 toggle-on ui-btn">ON</button>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-300">Idioma</span>
+            <button id="btn-cfg-lang" class="icon-btn px-2.5 py-0.5 ui-btn">Português</button>
           </div>
         </div>
 
@@ -11378,6 +11389,269 @@
     const saveOnLeave = () => { autoSave(); if (Object.keys(CLOUD.pending).length) cloudFlush(true); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
     window.addEventListener('pagehide', saveOnLeave);
+
+    // =========================================================================
+    // IDIOMA (PT-BR / EN) — o jogo é escrito em português; em inglês, uma camada de tradução troca os textos
+    // na tela: HTML (texto e dicas data-tip/title), textos desenhados no canvas (fillText/strokeText) e
+    // confirm/prompt/alert. Dicionário de TRECHOS (não frases inteiras): frases montadas no código
+    // (texto + número + nome de item) saem traduzidas pedaço por pedaço. Trecho novo em português: acrescente
+    // em I18N_EN. Idioma: localStorage 'hh_lang'; sem escolha, inglês se o navegador não estiver em português.
+    // =========================================================================
+    const LANG = (() => { try { const s = localStorage.getItem('hh_lang'); if (s === 'pt' || s === 'en') return s; } catch (e) { } return /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en'; })();
+    const I18N_EN = {
+      // ---- menu inicial / configurações / saves
+      'Iniciar': 'Start', 'Continuar': 'Continue', 'Configurações': 'Settings', 'CONFIGURAÇÕES': 'SETTINGS', 'Sair': 'Quit', 'Voltar': 'Back', '✖ Voltar': '✖ Back',
+      'Efeitos': 'Effects', 'Música': 'Music', 'Volume dos efeitos': 'Effects volume', 'Volume da música': 'Music volume', 'Tremor de Impacto': 'Screen Shake', 'Idioma': 'Language',
+      'ESCOLHA O SAVE': 'CHOOSE A SAVE', 'Save manual': 'Manual save', 'Autosave': 'Autosave', 'Vazio': 'Empty', 'jogados': 'played', 'da nuvem': 'from the cloud',
+      'deste aparelho pelo da nuvem (mais novo)?': 'on this device with the cloud one (newer)?', 'Trocar o': 'Replace the',
+      'Obrigado por jogar Healer Hero! Você pode fechar esta aba': 'Thanks for playing Healer Hero! You can close this tab',
+      'Healer Hero é jogado na horizontal': 'Healer Hero is played in landscape', 'GIRE O CELULAR': 'ROTATE YOUR PHONE',
+      'Healer Hero — A luz que cura, a luz que purifica': 'Healer Hero — The light that heals, the light that purifies',
+      'Carregando…': 'Loading…', 'Carregando': 'Loading',
+      // ---- ranking local
+      '🏆 RANKING': '🏆 RANKING', '🏆 Ranking': '🏆 Ranking', 'Jogador:': 'Player:', 'Jogador': 'Player', 'Trocar nome': 'Change name', 'Seu nome para o ranking': 'Your name for the ranking',
+      'Cada vez que alguém derrota o Necromante entra aqui. Ordem: maior dificuldade vencida, depois o menor tempo de jogo': 'Everyone who defeats the Necromancer is listed here. Order: highest difficulty beaten, then shortest play time',
+      'Ninguém derrotou o Necromante ainda. Seja o primeiro!': 'No one has defeated the Necromancer yet. Be the first!', 'Dificuldade': 'Difficulty', 'Tempo': 'Play time', 'Classe': 'Class', // (não traduzir para "Time": "Time" é trecho em PT = Team)
+      'entrou no Ranking em #': 'entered the Ranking at #',
+      // ---- arena
+      'ARENA': 'ARENA', 'Lutar': 'Fight', 'Time': 'Team', 'SEU TIME': 'YOUR TEAM', 'ESCOLHER O TIME (SAVE)': 'CHOOSE YOUR TEAM (SAVE)', 'Retaguarda': 'Back', 'Meio': 'Middle', 'Frente': 'Front',
+      'Salvar formação': 'Save formation', 'Formação salva!': 'Formation saved!', 'Time registrado!': 'Team registered!', 'vazio': 'empty', 'poder': 'power', 'Poder': 'Power', 'pts': 'pts',
+      'Nenhum time registrado. Escolha um save abaixo': 'No team registered. Choose a save below', 'Esse save não tem time': 'This save has no team',
+      'Tempo de jogo confirmado pelo servidor': 'Play time confirmed by the server', 'nível máximo aceito na arena': 'highest level allowed in the arena',
+      'O servidor calcula os status do time a partir do save; jogar conectado à internet aumenta o tempo confirmado': 'The server calculates your team stats from the save; playing online increases the confirmed time',
+      'CONTA': 'ACCOUNT', 'Este é o código da sua conta. Anote: com ele você usa a mesma conta em outro aparelho': 'This is your account code. Write it down: it lets you use the same account on another device',
+      'Código não guardado neste aparelho': 'Code not stored on this device', 'Copiar código': 'Copy code', 'Copiado!': 'Copied!', 'Gerar código': 'Generate code', 'Entrar com um código': 'Enter a code',
+      'Modo local (teste)': 'Local mode (test)', 'Modo local (teste, sem internet)': 'Local mode (test, offline)', '🌐 Voltar para a arena online': '🌐 Back to the online arena',
+      'Modo local (teste): tudo fica neste navegador; os times "(gerado)" são para teste': 'Local mode (test): everything stays in this browser; "(generated)" teams are for testing', '(gerado)': '(generated)',
+      'Código novo gerado. Anote!': 'New code generated. Write it down!', 'Conta trocada!': 'Account switched!', 'Não entrou': 'Could not sign in',
+      'Gerar um código novo para esta conta? Se existir um código antigo, ele deixa de funcionar': 'Generate a new code for this account? Any old code will stop working',
+      'Digite o código da conta (ex.: HH-ABCD-EFGH-JKMN).\nA conta atual deste aparelho será trocada; anote o código dela antes': 'Enter the account code (e.g. HH-ABCD-EFGH-JKMN).\nThe current account on this device will be replaced; write down its code first',
+      'Este navegador não tem a cópia do save do time: registre de novo para lutar daqui': 'This browser has no copy of the team save: register again to fight from here',
+      '⚔ Procurar luta': '⚔ Find a fight', 'pontos': 'points', 'vitórias / derrotas': 'wins / losses', 'Registre um time na aba Time primeiro': 'Register a team in the Team tab first',
+      'O adversário é sorteado entre os jogadores com pontuação perto da sua': 'Your opponent is drawn from players with a score close to yours',
+      'O adversário é sorteado entre os times com pontuação perto da sua': 'Your opponent is drawn from teams with a score close to yours',
+      'Ainda não há outros jogadores: a luta será um treino contra um time gerado (não vale pontos)': 'No other players yet: this will be a practice fight against a generated team (no points)',
+      'ÚLTIMAS LUTAS': 'LAST FIGHTS', '= outro jogador lutou contra o seu time': '= another player fought your team',
+      'Procurando adversário': 'Searching for an opponent', 'Sorteando entre os jogadores com pontuação perto da sua': 'Drawing among players with a score close to yours',
+      'Adversário encontrado!': 'Opponent found!', 'Treino encontrado!': 'Practice found!', 'A luta vai começar…': 'The fight is about to begin…',
+      'Ainda não há outros jogadores: treino contra um time gerado (não vale pontos)': 'No other players yet: practice against a generated team (no points)',
+      'Nenhum adversário encontrado': 'No opponent found', 'Registre um time na aba Time para ver o ranking': 'Register a team in the Team tab to see the ranking',
+      'Nenhum time registrado ainda': 'No teams registered yet', 'DISPUTAS ENTRE OS OUTROS TIMES': 'FIGHTS BETWEEN OTHER TEAMS', 'venceu': 'beat', '(você)': '(you)',
+      'Carregando arena…': 'Loading arena…', 'Sem conexão com o servidor da arena': 'No connection to the arena server', 'Tentar de novo': 'Try again',
+      'Erro ao registrar': 'Error registering', 'Erro ao procurar luta': 'Error finding a fight', 'conectado': 'connected',
+      'VITÓRIA': 'VICTORY', 'DERROTA': 'DEFEAT', 'LUTEM!': 'FIGHT!', 'MORTE SÚBITA': 'SUDDEN DEATH', 'treino · não vale pontos': 'practice · no points', 'enviando resultado…': 'sending result…',
+      'erro ao enviar': 'error sending', 'vitória recusada pelo servidor (rápida demais para os times)': 'victory rejected by the server (too fast for these teams)',
+      // ---- HUD / botões / dicas
+      'Conjuração Automática': 'Auto-Cast', 'Ativa/Desativa o uso automático das habilidades': 'Turns automatic skill use on/off',
+      'Repetir Capítulo (X-1 ao X-3)': 'Repeat Chapter (X-1 to X-3)', 'Reinicia o Ato atual automaticamente após derrotar o Boss': 'Automatically restarts the current Act after defeating the Boss',
+      'Avançar Automático': 'Auto-Advance', 'Avança automaticamente para o próximo Ato se nenhum aliado morrer': 'Automatically advances to the next Act if no ally dies',
+      'Menu do Sistema': 'System Menu', 'Configurações, Salvar, Carregar, Sair e Voltar ao Jogo': 'Settings, Save, Load, Quit and Back to Game',
+      'Ouro (Gold)': 'Gold', 'Passe o cursor sobre as moedas no chão para coletar. Usado para contratar Mercenários Lv.1': 'Hover over coins on the ground to collect them. Used to hire Lv.1 Mercenaries',
+      'Essência Demoníaca Purificada (DPE)': 'Purified Demonic Essence (DPE)', 'Passe o cursor sobre os cristais no chão para coletar. Evolui habilidades na Árvore': 'Hover over crystals on the ground to collect them. Upgrades skills in the Tree',
+      'Mapa Mundial (Atos I a V)': 'World Map (Acts I to V)', 'Clique para abrir o mapa ilustrado e selecionar o Ato': 'Click to open the map and choose an Act',
+      'Time & Formação': 'Team & Formation', 'Cards dos heróis com preview, HP, EXP e ícones de habilidades': 'Hero cards with preview, HP, EXP and skill icons',
+      'Atributos': 'Attributes', 'Distribua pontos de Vitalidade, Poder, Defesa e Velocidade': 'Spend points on Vitality, Power, Defense and Speed',
+      'Árvore Vertical de Vocação & Skills': 'Vocation & Skill Tree', 'Clique nos ícones para evoluir com DPE': 'Click the icons to upgrade with DPE',
+      'Inventário & Equipamentos': 'Inventory & Equipment', 'Bolsa à esquerda e 5 slots corporais à direita': 'Bag on the left, 5 body slots on the right',
+      'Taverna de Mercenários': 'Mercenary Tavern', 'Contrate mercenários Lv.1 para preencher sua equipe': 'Hire Lv.1 mercenaries to fill your team',
+      'Craft': 'Craft', 'Combine 3 itens do mesmo tier, refine um equipamento (ouro + fragmentos), quebre itens em fragmentos e troque fragmentos por um tier acima': 'Combine 3 items of the same tier, refine gear (gold + fragments), break items into fragments and trade fragments for the next tier',
+      'Coleção': 'Collection', 'Feitos conquistados e cosméticos: mudam só a aparência na luta, sem status': 'Achievements and cosmetics: they only change your look in battle, no stats',
+      'Fechar Painel': 'Close Panel', 'Passiva': 'Passive', 'Ativa 1 (Tecla 1)': 'Active 1 (Key 1)', 'Ultimate (Tecla 2)': 'Ultimate (Key 2)', 'Recarga': 'Cooldown',
+      'Prêmio do Ato: +': 'Act reward: +', 'do ouro ganho)': 'of the gold earned)', 'ouro': 'gold', 'Ouro': 'Gold',
+      // ---- menu do jogo
+      'MENU DO JOGO': 'GAME MENU', 'Salvar': 'Save', 'Carregar': 'Load', 'Voltar ao Jogo': 'Back to Game', '💾 Salvar': '💾 Save',
+      'Progresso salvo com sucesso!': 'Progress saved!', 'Progresso carregado!': 'Progress loaded!', 'Autosave carregado!': 'Autosave loaded!', 'Nenhum save encontrado!': 'No save found!', 'Erro ao carregar o save': 'Error loading the save',
+      // ---- time / atributos
+      'Herói': 'Hero', 'Herói (Aldeão)': 'Hero (Villager)', 'Filha (Aldeã)': 'Daughter (Villager)', 'Pai (Aldeão)': 'Father (Villager)', 'Pai': 'Father', 'Filha': 'Daughter',
+      'Lv.': 'Lv.', 'Nv.': 'Lv.', 'Nv': 'Lv', 'Nível': 'Level', 'Requer nível': 'Requires level', 'Poder de combate': 'Combat power',
+      'Resumo da força: vida × dano × velocidade de ataque, com bônus da defesa e resistência.': 'Strength summary: life × damage × attack speed, with a bonus from defense and resistance.',
+      'Pontos de Atributo Disponíveis': 'Available Attribute Points', 'Pontos livres': 'Free points', 'Pontos restantes': 'Points left', 'Atributos de': 'Attributes of', 'Status de': 'Stats of',
+      'VITALIDADE': 'VITALITY', 'PODER': 'POWER', 'DEFESA': 'DEFENSE', 'VELOCIDADE': 'SPEED', 'Vitalidade': 'Vitality', 'Defesa': 'Defense', 'Velocidade': 'Speed', 'Vel.': 'Spd.',
+      '+Vitalidade': '+Vitality', '+Poder': '+Power', '+Defesa': '+Defense', '+Velocidade de Ataque': '+Attack Speed',
+      'Aumenta o HP Máximo do personagem': "Increases the character's Max HP", 'Aumenta o Dano e a Cura das habilidades': 'Increases skill Damage and Healing',
+      'Reduz o dano físico recebido': 'Reduces physical damage taken', 'Reduz o dano mágico recebido': 'Reduces magic damage taken', 'Acelera os autoataques por segundo': 'Speeds up auto-attacks per second',
+      'Resistência mágica': 'Magic resistance', 'Vem dos itens (mantos, capuzes) e de metade dos pontos de Defesa': 'Comes from items (robes, hoods) and half of your Defense points',
+      'Tipo de dano': 'Damage type', 'Físico': 'Physical', 'Mágico': 'Magic', 'Dano físico': 'Physical damage', 'Dano mágico': 'Magic damage', 'Dano': 'Damage',
+      'reduzido pela Defesa do alvo': "reduced by the target's Defense", 'Reduzido pela Defesa do alvo': "Reduced by the target's Defense",
+      'reduzido pela Resistência mágica do alvo': "reduced by the target's Magic resistance", 'Ignora a Defesa; é reduzido pela Resistência mágica do alvo': "Ignores Defense; reduced by the target's Magic resistance",
+      'Resetar Atributos': 'Reset Attributes', 'Resetar Talentos': 'Reset Talents', 'Devolve os': 'Refunds the', 'pontos distribuídos de': 'points spent on', 'para redistribuir': 'to spend again',
+      'Volta todas as habilidades para Lv.1 e devolve': 'Returns all skills to Lv.1 and refunds', 'Custo': 'Cost', 'dobra a cada reset': 'doubles with each reset', 'Talentos resetados': 'Talents reset',
+      'Ataque 1': 'Attack 1', 'Ataque 2': 'Attack 2', 'Cabeça': 'Head', 'Peito': 'Chest', 'Pés': 'Feet', 'Mão D.': 'Main hand', 'Mão E.': 'Off hand', 'Cab': 'Head',
+      'Personagem': 'Character', 'Guerreiro': 'Warrior', 'Arqueiro': 'Archer', 'Mago': 'Mage', 'Arqueira': 'Archer',
+      // ---- bolsa / itens
+      'BOLSA': 'BAG', 'Bolsa': 'Bag', 'Aba 1 da bolsa': 'Bag tab 1', 'Comprar aba': 'Buy tab', 'espaços na bolsa por': 'bag slots for', 'Libere a aba anterior primeiro': 'Unlock the previous tab first',
+      'Nova aba da bolsa liberada! (+': 'New bag tab unlocked! (+', 'espaços)': 'slots)', 'Bolsa cheia! Compre uma nova aba no Inventário': 'Bag full! Buy a new tab in the Inventory', 'Bolsa cheia! Compre uma nova aba': 'Bag full! Buy a new tab',
+      'Comum': 'Common', 'Incomum': 'Uncommon', 'Raro': 'Rare', 'Mítico': 'Mythic', 'Lendário': 'Legendary', 'Divino': 'Divine',
+      'Vem equipado com o mercenário.': 'Comes equipped with the mercenary.', 'Equipado em': 'Equipped on', 'Clique ou arraste para a bancada': 'Click or drag to the workbench',
+      'Arraste de volta para a bolsa para desequipar.': 'Drag back to the bag to unequip.', 'Arraste para fora da janela para destruir': 'Drag out of the window to destroy', 'Classe incompatível': 'Incompatible class',
+      'Classe incompatível com este item!': 'Incompatible class for this item!', 'Arraste um item compatível aqui': 'Drag a compatible item here', 'Equipe algo aqui para trocar.': 'Equip something here to swap.',
+      'Arma de duas mãos: ocupa a Mão E. também.': 'Two-handed weapon: also uses the Off hand.', '(2 mãos)': '(2 hands)', 'duas mãos': 'two hands',
+      'DESTRUIR ITEM?': 'DESTROY ITEM?', 'Destruir': 'Destroy', 'Cancelar': 'Cancel', 'será destruído para sempre': 'will be destroyed forever', 'Item adicionado': 'Item added',
+      'Você encontrou um': 'You found a', 'Você recebeu': 'You received', 'Você coletou': 'You collected',
+      // ---- craft
+      'Combinar': 'Combine', 'Refinar': 'Refine', 'Quebrar/Trocar': 'Break/Trade', 'QUEBRAR': 'BREAK', 'Quebrar': 'Break', 'TROCAR': 'TRADE', 'Tudo': 'All', 'Tirar todos da seleção': 'Clear selection',
+      'Coloque 3 itens do mesmo tier. O resultado é sorteado entre eles.': 'Place 3 items of the same tier. The result is drawn from among them.',
+      'Coloque 1 item para refinar. Cada refino bem-sucedido dá +': 'Place 1 item to refine. Each successful refine gives +',
+      'Clique nos itens da bolsa para escolher. Cada um vira fragmentos do próprio tier (5 + 2 por refino) e custa um pouco de ouro.': 'Click items in the bag to choose. Each becomes fragments of its own tier (5 + 2 per refine) and costs a little gold.',
+      'Custa ouro + fragmentos do tier do item.': "Costs gold + fragments of the item's tier.", '(se falhar, perde o ouro e os fragmentos)': '(if it fails, you lose the gold and fragments)',
+      'Chance de sucesso': 'Success chance', 'de chance de subir para': 'chance to rise to', 'Só dá para combinar itens do MESMO tier': 'You can only combine items of the SAME tier',
+      'Desequipe o item antes de combinar ou quebrar': 'Unequip the item before combining or breaking it', 'já está no refino máximo (+': 'is already at max refine (+', 'do tier acima': 'of the next tier', 'de um tier ➜': 'of one tier ➜',
+      'Fragmento Comum': 'Common Fragment', 'Fragmento Incomum': 'Uncommon Fragment', 'Fragmento Raro': 'Rare Fragment', 'Fragmento Mítico': 'Mythic Fragment', 'Fragmento Lendário': 'Legendary Fragment', 'Fragmento Divino': 'Divine Fragment',
+      'Ouro insuficiente! Necessário': 'Not enough gold! Needed', 'DPE insuficiente! Necessário': 'Not enough DPE! Needed', 'Tier original do item': "Item's original tier",
+      // ---- taverna
+      'TAVERNA': 'TAVERN', 'Contrate na Taverna': 'Hire at the Tavern', 'Contrato de': 'Contract of', 'Cancelar contrato': 'Cancel contract', 'contratado para Pos': 'hired for Pos', 'Já está no time': 'Already in the team',
+      'já está no seu time!': 'is already in your team!', 'Time cheio': 'Team full', 'Time cheio! Não há posição livre': 'Team full! No free position', 'As 3 vagas já estão ocupadas': 'All 3 slots are taken', 'Vaga livre': 'Free slot',
+      'sai do time. O nível dele é perdido e o ouro não volta': 'leaves the team. Their level is lost and the gold is not refunded', 'Os itens que ele usava vão para a bolsa': 'The items they were using go to the bag',
+      'Tanque / Espadachim': 'Tank / Swordsman', 'Defensor / Curandeiro': 'Defender / Healer', 'Atiradora / Arqueira': 'Shooter / Archer', 'Conjurador / Dano Mágico': 'Caster / Magic Damage',
+      // ---- árvore / vocações / skills
+      'ÁRVORE DE SKILLS': 'SKILL TREE', 'Árvore de Skills': 'Skill Tree', 'HABILIDADES': 'SKILLS', 'Skill': 'Skill', 'Sem habilidade': 'No skill', 'Clique para evoluir (': 'Click to upgrade (',
+      'Evolua a habilidade acima para Lv.2 primeiro': 'Upgrade the skill above to Lv.2 first', 'Evolua a habilidade anterior na árvore para Lv.2!': 'Upgrade the previous skill in the tree to Lv.2!', '🔒 Libera após Ato 1': '🔒 Unlocks after Act 1',
+      'ESCOLHA SUA VOCAÇÃO DEFINITIVA': 'CHOOSE YOUR FINAL VOCATION', 'Vocação definida! Contrate 1 Mercenário Lv.1 para iniciar o Ato II!': 'Vocation chosen! Hire 1 Lv.1 Mercenary to start Act II!',
+      'O Lobo Alfa tombou! Defina seu caminho irreversível e contrate seu primeiro Mercenário Lv.1': 'The Alpha Wolf has fallen! Choose your permanent path and hire your first Lv.1 Mercenary',
+      'LOBO ALFA DERROTADO! Escolha sua Vocação Definitiva e contrate 1 Mercenário!': 'ALPHA WOLF DEFEATED! Choose your Final Vocation and hire 1 Mercenary!',
+      'Este jogo já travou a vocação em': 'This game has already locked the vocation to', 'Este save já travou em': 'This save is already locked to', 'comece um Novo Jogo para trocar': 'start a New Game to change it',
+      'Tutorial já concluído — retomando com sua vocação pós-tutorial!': 'Tutorial already done — resuming with your post-tutorial vocation!',
+      'Santo': 'Saint', 'SANTO': 'SAINT', 'Exorcista': 'Exorcist', 'EXORCISTA': 'EXORCIST', 'Monge': 'Monk', 'MONGE': 'MONK', 'O Santo': 'The Saint', 'O Exorcista': 'The Exorcist', 'O Monge': 'The Monk',
+      'Herói Santo': 'Saint Hero', 'Herói Exorcista': 'Exorcist Hero', 'Herói Monge': 'Monk Hero',
+      'Cura aliados feridos e acelera o grupo': 'Heals wounded allies and speeds up the party', 'Suporte sagrado focado em cura contínua e aceleração de aliados': 'Holy support focused on steady healing and speeding up allies',
+      'Mago purificador com explosões arcanas em área': 'Purifying mage with area arcane blasts', 'Mago purificador que detona luz arcana em área nos mortos-vivos': 'Purifying mage that detonates arcane light on the undead in an area',
+      'Combate corpo-a-corpo com regeneração e vigor': 'Melee combat with regeneration and stamina', 'Lutador de vanguarda com socos na altura do rosto e regeneração': 'Front-line fighter with face-high punches and regeneration',
+      'Trindade da Graça (Passiva)': 'Trinity of Grace (Passive)', 'A cada 3 ataques, cura o aliado mais ferido': 'Every 3 attacks, heals the most wounded ally',
+      'Prece Restauradora (Ativa 1)': 'Restoring Prayer (Active 1)', 'Cura intensa em um aliado e aumenta sua Velocidade': 'Strong heal on one ally that also raises their Speed',
+      'Santuário Celestial (Ultimate)': 'Celestial Sanctuary (Ultimate)', 'Cura todos os aliados vivos simultaneamente': 'Heals all living allies at once',
+      'Ressonância Sacra (Passiva)': 'Sacred Resonance (Passive)', 'A cada 3 ataques arcanos, causa explosão de luz em área': 'Every 3 arcane attacks, causes an area burst of light',
+      'Lança de Purificação (Ativa 1)': 'Purifying Lance (Active 1)', 'Dispara feixe crítico de purificação no inimigo frontal': 'Fires a critical purifying beam at the front enemy',
+      'Pilares do Juízo (Ultimate)': 'Pillars of Judgment (Ultimate)', 'Invoca pilares celestiais atingindo todos os inimigos': 'Summons celestial pillars that hit all enemies',
+      'Ciclo do Lótus (Passiva)': 'Lotus Cycle (Passive)', 'A cada 3 socos do combo, regenera o próprio HP': 'Every 3 combo punches, regenerates own HP',
+      'Punho Sísmico (Ativa 1)': 'Seismic Fist (Active 1)', 'Golpe marcial crítico direto no queixo do alvo': "Critical martial strike straight to the target's chin",
+      'Martírio do Titã (Ultimate)': "Titan's Martyrdom (Ultimate)", 'Sequência relâmpago devastadora de múltiplos impactos': 'Devastating lightning combo of multiple hits',
+      'Prece Restauradora': 'Restoring Prayer', 'Santuário Celestial': 'Celestial Sanctuary', 'Trindade da Graça': 'Trinity of Grace', 'Lança de Purificação': 'Purifying Lance', 'Pilares do Juízo': 'Pillars of Judgment',
+      'Ressonância Sacra': 'Sacred Resonance', 'Ciclo do Lótus': 'Lotus Cycle', 'Punho Sísmico': 'Seismic Fist', 'Martírio do Titã': "Titan's Martyrdom",
+      'Espadada Carregada': 'Charged Slash', 'Golpe carregado que acerta todos os monstros perto dele': 'Charged strike that hits all nearby monsters',
+      'Luz Restauradora': 'Restoring Light', 'Cura a si mesmo quando está com pouca vida': 'Heals itself when low on health',
+      'Chuva de Flechas': 'Arrow Rain', 'Flechas caem do céu sobre todos os monstros': 'Arrows rain down on all monsters',
+      'Explosão Arcana': 'Arcane Blast', 'Dano mágico em todos os monstros (ignora a Defesa)': 'Magic damage to all monsters (ignores Defense)',
+      // ---- mercenários / personagens / monstros
+      'Guerreiro Vanguarda': 'Vanguard Warrior', 'Paladino da Aurora': 'Dawn Paladin', 'Arqueira Élfica': 'Elven Archer', 'Mago Aprendiz': 'Apprentice Mage', 'Paladino': 'Paladin', 'Bárbaro': 'Barbarian',
+      'Irmã Infectada': 'Infected Sister', 'Irmã Amaldiçoada': 'Cursed Sister', 'Slime Corrompido': 'Corrupted Slime', 'Mini Slime': 'Mini Slime', 'Alfa das Slimes': 'Slime Alpha',
+      'Lobo Faminto': 'Hungry Wolf', 'Lobo Sombrio': 'Shadow Wolf', 'Lobo Alfa': 'Alpha Wolf', 'Urso Feroz': 'Fierce Bear', 'Alfa dos Ursos': 'Bear Alpha',
+      'Necromante Zumbi Demoníaco': 'Demonic Zombie Necromancer', 'Necromante (Boss)': 'Necromancer (Boss)', 'Necromante': 'Necromancer',
+      // ---- itens
+      'Roupa de Pano': 'Cloth Shirt', 'Botas de Pano': 'Cloth Boots', 'Cajado de Madeira': 'Wooden Staff', 'Cajado do Santo': "Saint's Staff", 'Cajado de Cristal': 'Crystal Staff', 'Cajado do Necromante': "Necromancer's Staff",
+      'Livro do Exorcista': "Exorcist's Book", 'Grimório Gasto': 'Worn Grimoire', 'Tomo Arcano': 'Arcane Tome', 'Malho do Paladino': "Paladin's Maul", 'Espada Velha': 'Old Sword', 'Espada de Aço': 'Steel Sword',
+      'Espada do Vanguarda': 'Vanguard Sword', 'Broquel de Madeira': 'Wooden Buckler', 'Rodela de Ferro': 'Iron Buckler', 'Escudo Redondo': 'Round Shield', 'Escudo da Cruz': 'Cross Shield',
+      'Arco de Caça': 'Hunting Bow', 'Arco Recurvo': 'Recurve Bow', 'Arco Élfico': 'Elven Bow', 'Aljava de Couro': 'Leather Quiver', 'Aljava de Flechas': 'Arrow Quiver',
+      'Capuz do Noviço': "Novice's Hood", 'Capuz Esmeralda': 'Emerald Hood', 'Capuz do Santo': "Saint's Hood", 'Capuz do Aprendiz': "Apprentice's Hood", 'Capuz do Patrulheiro': "Ranger's Hood",
+      'Chapéu de Aprendiz': "Apprentice's Hat", 'Elmo de Couro': 'Leather Helm', 'Elmo do Vanguarda': 'Vanguard Helm', 'Elmo Alado do Paladino': "Paladin's Winged Helm", 'Colar de Contas': 'Prayer Beads',
+      'Manto do Monge': "Monk's Robe", 'Manto do Santo': "Saint's Robe", 'Manto do Aprendiz': "Apprentice's Robe", 'Manto Arcano': 'Arcane Robe', 'Hábito do Noviço': "Novice's Habit", 'Túnica do Iniciante': "Initiate's Tunic",
+      'Túnica Élfica': 'Elven Tunic', 'Gibão do Patrulheiro': "Ranger's Vest", 'Armadura de Couro': 'Leather Armor', 'Couraça do Vanguarda': 'Vanguard Cuirass', 'Armadura do Paladino': "Paladin's Armor",
+      'Armadura da Alvorada': 'Armor of Dawn', 'Traje do Boxeador': "Boxer's Outfit", 'Tênis do Boxeador': "Boxer's Sneakers",
+      'Botas de Couro': 'Leather Boots', 'Botas de Viagem': 'Travel Boots', 'Botas do Aprendiz': "Apprentice's Boots", 'Botas do Noviço': "Novice's Boots", 'Botas do Patrulheiro': "Ranger's Boots",
+      'Botas do Santo': "Saint's Boots", 'Botas Élficas': 'Elven Boots', 'Grevas do Vanguarda': 'Vanguard Greaves', 'Grevas do Paladino': "Paladin's Greaves",
+      'Sandálias do Iniciante': "Initiate's Sandals", 'Sandálias do Peregrino': "Pilgrim's Sandals", 'Faixas do Iniciante': "Initiate's Wraps", 'Bandagens do Pai': "Father's Bandages", 'Bandagens Carmesim': 'Crimson Bandages',
+      // ---- fases / mapa / dificuldades
+      'Ato': 'Act', 'Atos': 'Acts', 'Fase': 'Stage', 'MAPA DO REINO — SELECIONE O ATO': 'MAP OF THE KINGDOM — CHOOSE AN ACT', 'Ir para': 'Go to', 'Início do Ato': 'Start of the Act', 'Próximo Ato': 'Next Act',
+      'Ato I: Tutorial (Cabana)': 'Act I: Tutorial (Cabin)', 'Ato II: Pântano das Slimes': 'Act II: Slime Swamp', 'Ato III: Covil dos Lobos': "Act III: Wolves' Den", 'Ato IV: Floresta dos Ursos': 'Act IV: Bear Forest', 'Ato V: Cidadela do Necromante': "Act V: Necromancer's Citadel",
+      'Cerco inicial, Irmã Amaldiçoada e Lobo Alfa': 'The first siege, the Cursed Sister and the Alpha Wolf', 'Hordas de Slimes Corrompidos e o Boss Alfa das Slimes': 'Hordes of Corrupted Slimes and the Slime Alpha Boss',
+      'Matilhas velozes, Slimes e o Boss Alfa dos Lobos': 'Fast wolf packs, Slimes and the Alpha Wolf Boss', 'Ursos Ferozes blindados, Lobos, Slimes e o Alfa dos Ursos': 'Armored Fierce Bears, Wolves, Slimes and the Bear Alpha',
+      'Exército completo e o Boss Necromante Zumbi Demoníaco': 'A full army and the Demonic Zombie Necromancer Boss', 'Tutorial já concluído': 'Tutorial already done', 'Arredores da Cabana': 'Around the Cabin',
+      'Difícil': 'Hard', 'Insano': 'Insane', 'Infernal': 'Infernal', 'Normal': 'Normal', '— monstros mais fortes, recompensas maiores': '— stronger monsters, bigger rewards',
+      'Derrote o Necromante (Ato V) para liberar o Difícil': 'Defeat the Necromancer (Act V) to unlock Hard', 'Necromante derrotado! Próximo: dificuldade': 'Necromancer defeated! Next: difficulty',
+      'CAPÍTULO CONCLUÍDO!': 'CHAPTER COMPLETE!', 'GRUPO DERRUBADO': 'PARTY DEFEATED', 'Evolua atributos ou equipe itens antes de tentar novamente.': 'Upgrade attributes or equip items before trying again.',
+      'Tentar Fase': 'Retry Stage', 'Repetir Ato': 'Repeat Act', 'Avançar ▶': 'Advance ▶', 'Voltar ao último Salvar': 'Back to the last Save', 'Reviver e curar o grupo': 'Revive and heal the party',
+      'Avanço Automático pausado: um aliado caiu no capítulo!': 'Auto-Advance paused: an ally fell in this chapter!',
+      '1-2: A Irmã foi mordida! Postura EXORCISTA ativada — Purifique-a com Luz!': '1-2: Your Sister was bitten! EXORCIST stance activated — Purify her with Light!',
+      // ---- coleção / feitos
+      'Feitos': 'Achievements', 'Cosméticos': 'Cosmetics', 'feitos': 'achievements', 'cosméticos': 'cosmetics', 'Concluído': 'Completed', 'Recompensa': 'Reward', 'Feito conquistado': 'Achievement unlocked',
+      'Cosmético': 'Cosmetic', 'Bloqueado': 'Locked', 'Sem cosmético: aparece o equipamento': 'No cosmetic: your gear is shown', 'Clique para tirar o cosmético': 'Click to remove the cosmetic',
+      'Vestido. Clique para tirar.': 'Worn. Click to remove.', 'Clique para vestir. Só aparência, sem status.': 'Click to wear. Looks only, no stats.',
+      'Punhos de Aço': 'Fists of Steel', 'Derrote 10.000 monstros no soco com o Monge': 'Defeat 10,000 monsters by punching them as the Monk',
+      'Caçador': 'Hunter', 'Caçador Veterano': 'Veteran Hunter', 'Flagelo das Feras': 'Scourge of Beasts', 'Matador de Alfas': 'Alpha Slayer', 'Terror dos Alfas': 'Terror of Alphas',
+      'Aprendiz de Ferreiro': 'Apprentice Smith', 'Mestre Ferreiro': 'Master Smith', 'Lâmina de Diamante': 'Diamond Blade', 'Experiente': 'Experienced', 'Fim do Necromante': 'End of the Necromancer', 'Além do Normal': 'Beyond Normal',
+      'Derrote 100 monstros': 'Defeat 100 monsters', 'Derrote 1.000 monstros': 'Defeat 1,000 monsters', 'Derrote 5.000 monstros': 'Defeat 5,000 monsters', 'Derrote 10 alfas ou chefes': 'Defeat 10 alphas or bosses',
+      'Derrote 50 alfas ou chefes': 'Defeat 50 alphas or bosses', 'Refine um item até +3': 'Refine an item to +3', 'Refine um item até +6': 'Refine an item to +6', 'Refine um item até +9': 'Refine an item to +9',
+      'Leve um personagem ao nível 20': 'Get a character to level 20', 'Derrote o Necromante (5-5)': 'Defeat the Necromancer (5-5)', 'Termine a dificuldade Difícil': 'Finish the Hard difficulty',
+      // ---- tutorial guiado
+      'Pular': 'Skip', 'Seu herói subiu de nível e ganhou': 'Your hero leveled up and earned', '3 pontos de atributo': '3 attribute points', 'Toque no botão': 'Tap the', 'Toque no botão da': 'Tap the',
+      'que está piscando': 'button that is blinking', 'aumenta o': 'increases', 'HP máximo': 'max HP', 'mais vida para aguentar os golpes dos monstros': 'more life to withstand monster attacks',
+      'dano': 'damage', 'dos ataques e a': 'of attacks and the', 'cura': 'healing', 'das habilidades': 'of skills', 'reduz o': 'reduces the', 'que o personagem recebe': 'the character takes',
+      'deixa os': 'makes', 'ataques automáticos': 'auto-attacks', 'mais rápidos': 'faster', 'SUA VEZ': 'YOUR TURN', 'Toque nos atributos para usar seus pontos': 'Tap the attributes to spend your points',
+      'MUITO BEM!': 'WELL DONE!', 'Seu herói ficou mais forte. A batalha continua!': 'Your hero got stronger. The battle goes on!', 'ESSÊNCIA (DPE)': 'ESSENCE (DPE)',
+      '— Essência Demoníaca Purificada, que os monstros deixam ao morrer': '— Purified Demonic Essence, which monsters drop when they die', 'Ela serve para': 'It is used to', 'evoluir as habilidades': 'upgrade the skills', 'do herói': "of the hero",
+      'Cada ícone é uma habilidade. Toque na': 'Each icon is a skill. Tap the', 'primeira habilidade': 'first skill', 'para': 'to', 'evoluí-la gastando DPE': 'upgrade it by spending DPE', 'Derrote monstros para juntar mais!': 'Defeat monsters to gather more!',
+      'EVOLUIU!': 'UPGRADED!', 'Habilidades mais fortes são essenciais para sobreviver ao': 'Stronger skills are essential to survive', 'Ato II': 'Act II', 'Continue evoluindo sempre que juntar DPE!': 'Keep upgrading whenever you gather DPE!',
+      'NOVO ITEM!': 'NEW ITEM!', 'equipamento': 'piece of gear', 'Toque na': 'Tap the', 'EQUIPAR': 'EQUIP', 'Para equipar': 'To equip', 'toque 2x': 'double-tap', 'no item ou': 'the item or', 'arraste': 'drag it',
+      'até o espaço do corpo do herói': "to the hero's body slot", 'Este item não serve para a classe do herói, mas pode servir para outro personagem ou na': "This item doesn't fit the hero's class, but it may suit another character or the", 'Forja': 'Forge',
+      'EQUIPADO!': 'EQUIPPED!', 'Equipamentos aumentam os atributos do personagem. A batalha continua!': "Gear increases the character's attributes. The battle goes on!",
+      // ---- bots da arena
+      'Lâmina Rubra': 'Crimson Blade', 'Guarda Cinzenta': 'Grey Guard', 'Corvos da Névoa': 'Mist Ravens', 'Punho de Ferro': 'Iron Fist', 'Ordem da Aurora': 'Order of Dawn', 'Sombras do Vale': 'Valley Shadows',
+      'Chama Sagrada': 'Sacred Flame', 'Lobos do Norte': 'Northern Wolves', 'Véu Arcano': 'Arcane Veil', 'Escudo de Prata': 'Silver Shield', 'Filhos da Lua': 'Children of the Moon', 'Martelo Dourado': 'Golden Hammer',
+      // ---- diversos
+      'LEVEL UP!': 'LEVEL UP!', 'subiu para': 'rose to', 'agora é': 'is now', 'Nenhum personagem': 'No character', 'Monstros não usam itens': "Monsters don't use items",
+      'Arma de': 'Weapon for', 'ocupa a Mão E. também': 'also uses the Off hand', 'Pai (Aldeão c/ espada)': 'Father (Villager with sword)', 'Aldeão': 'Villager', 'Aldeã': 'Villager',
+      'Erro ao salvar': 'Error saving', 'cancelado. A posição': 'cancelled. Position', 'está livre': 'is now free', 'da bolsa': 'from the bag', 'dano físico': 'physical damage', 'dano mágico': 'magic damage',
+      'Aba 1 da bolsa': 'Bag tab 1', 'Aba': 'Tab', 'nos status do item': "to the item's stats",
+    };
+    // cada trecho terminado em ponto também vale sem o ponto (o texto da tela às vezes vem sem)
+    for (const k of Object.keys(I18N_EN)) if (/[^.]\.$/.test(k)) { const k2 = k.slice(0, -1), v = I18N_EN[k]; if (!(k2 in I18N_EN)) I18N_EN[k2] = v.replace(/\.$/, ''); }
+    // regex única com todos os trechos (maiores primeiro); só casa em palavra inteira (sem letra antes/depois)
+    const I18N_RE = (() => {
+      const keys = Object.keys(I18N_EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      return new RegExp('(?<![\\p{L}\\p{N}])(?:' + keys.join('|') + ')(?![\\p{L}])', 'gu');
+    })();
+    const _trCache = new Map();
+    function tr(s) {
+      if (LANG !== 'en' || typeof s !== 'string' || !/[A-Za-zÀ-ú]/.test(s)) return s;
+      let r = _trCache.get(s);
+      if (r === undefined) {
+        const t = s.trim();
+        r = I18N_EN[t] !== undefined ? s.replace(t, I18N_EN[t]) : s.replace(I18N_RE, m => I18N_EN[m]);
+        if (_trCache.size > 6000) _trCache.clear();
+        _trCache.set(s, r);
+      }
+      return r;
+    }
+    if (LANG === 'en') {
+      document.documentElement.lang = 'en';
+      // textos desenhados no canvas (números de dano, gritos de habilidade, "LUTEM!"...)
+      for (const fn of ['fillText', 'strokeText']) {
+        const orig = CanvasRenderingContext2D.prototype[fn];
+        CanvasRenderingContext2D.prototype[fn] = function (text, ...a) { return orig.call(this, tr(String(text)), ...a); };
+      }
+      for (const fn of ['confirm', 'prompt', 'alert']) { const orig = window[fn].bind(window); window[fn] = (msg, ...a) => orig(tr(String(msg ?? '')), ...a); }
+      // HTML: texto e atributos de dica; o observador traduz tudo que for criado ou mudado depois
+      const ATTRS = ['data-tip', 'title', 'placeholder', 'aria-label', 'alt'];
+      const trNode = n => { const v = n.nodeValue, t = tr(v); if (t !== v) n.nodeValue = t; };
+      const trEl = el => { for (const a of ATTRS) { const v = el.getAttribute && el.getAttribute(a); if (v) { const t = tr(v); if (t !== v) el.setAttribute(a, t); } } };
+      const trTree = root => {
+        if (root.nodeType === 3) return trNode(root);
+        if (root.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(root.tagName)) return;
+        trEl(root);
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        let n; while ((n = w.nextNode())) { if (n.nodeType === 3) { if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.tagName)) trNode(n); } else trEl(n); }
+      };
+      trTree(document.body);
+      new MutationObserver(list => {
+        for (const m of list) {
+          if (m.type === 'characterData') trNode(m.target);
+          else if (m.type === 'attributes') trEl(m.target);
+          else m.addedNodes.forEach(trTree);
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+      // título: arte sem o subtítulo em português + subtítulo em inglês
+      const ti = document.querySelector('#menu-title-art img');
+      if (ti) { ti.src = 'icons/title-en.png'; ti.alt = 'Healer Hero'; ti.insertAdjacentHTML('afterend', '<div id="menu-sub-en">THE LIGHT THAT HEALS, THE LIGHT THAT PURIFIES</div>'); }
+    }
+    // seletor de idioma nas Configurações (menu inicial e Menu do Jogo): salva, guarda o progresso e recarrega
+    for (const id of ['menu-cfg-lang', 'btn-cfg-lang']) {
+      const b = document.getElementById(id); if (!b) continue;
+      b.textContent = LANG === 'en' ? 'English' : 'Português';
+      b.onclick = () => {
+        try { localStorage.setItem('hh_lang', LANG === 'en' ? 'pt' : 'en'); } catch (e) { }
+        if (!state.inMainMenu && !state.arenaMode) { try { saveGameProgress(AUTOSAVE_KEY); } catch (e) { } }
+        location.reload();
+      };
+    }
 
     let lastTime = performance.now();
     function loop(now) {
