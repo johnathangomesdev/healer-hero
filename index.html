@@ -1078,42 +1078,47 @@
       // ---------------- receitas (medidas das referências) ----------------
       const R = {};
       // CURA: arpejo de plins senoidais puros descendo + bipe inicial
+      // (uma oitava abaixo da referência e ~40% mais rápido: o original era agudo e longo demais)
       R.heal = () => {
-        const b = buf(1.0);
-        tone(b, { t: 0, dur: 0.06, f: 624, amp: 0.12, tau: 0.02 });
-        const pings = [[0.000, 8419.5, -1], [0.039, 5017.2, 0], [0.081, 3746.8, 0], [0.120, 3337.6, 0], [0.201, 2820.8, 0], [0.240, 3165.4, 0], [0.267, 3165.4, -2], [0.321, 3337.6, -1]];
-        pings.forEach(([t, f, d], k) => {
-          tone(b, { t, dur: 1.0 - t, f, amp: db(d) * 0.55, tau: 0.085, att: 0.0015, ph: k * 0.37 });
-          tone(b, { t, dur: 1.0 - t, f: f * 1.0015, amp: db(d - 26) * 0.55, tau: 0.32, att: 0.004 }); // cauda longa e fraca
+        const PF = 0.5, TF = 0.6, LEN = 0.5;
+        const b = buf(LEN);
+        tone(b, { t: 0, dur: 0.05, f: 624 * PF, amp: 0.12, tau: 0.02 });
+        const pings = [[0.000, 8419.5, -3], [0.039, 5017.2, 0], [0.081, 3746.8, 0], [0.120, 3337.6, 0], [0.201, 2820.8, 0], [0.240, 3165.4, 0], [0.267, 3165.4, -2], [0.321, 3337.6, -1]];
+        pings.forEach(([t0, f, d], k) => {
+          const t = t0 * TF;
+          tone(b, { t, dur: LEN - t, f: f * PF, amp: db(d) * 0.55, tau: 0.07, att: 0.002, ph: k * 0.37 });
+          tone(b, { t, dur: LEN - t, f: f * PF * 1.0015, amp: db(d - 26) * 0.55, tau: 0.14, att: 0.004 }); // cauda curta e fraca
         });
         return normalize(b);
       };
       // MAGIA: acorde Mi maior 7M/9 em 5 oitavas, coro desafinado, ondulação lenta e brilho agudo
+      // (PF baixa a altura ~6 semitons e TF encurta de ~2,95 s para ~1 s: o original era agudo e longo demais)
       R.magic = () => {
-        const b = buf(2.95);
-        const env = [[0, -60], [0.04, -4], [0.24, 0], [0.44, -4], [0.74, -7], [0.84, -12], [1.0, -11], [1.3, -12], [1.6, -11], [1.84, -15], [2.04, -19], [2.24, -25], [2.34, -29], [2.64, -36], [2.9, -50]];
+        const PF = 0.7, TF = 0.34, T = x => x * TF;
+        const sc = pts => pts.map(([t, v]) => [t * TF, v]);
+        const b = buf(T(2.95));
+        const env = sc([[0, -60], [0.04, -4], [0.24, 0], [0.44, -4], [0.74, -7], [0.84, -12], [1.0, -11], [1.3, -12], [1.6, -11], [1.84, -15], [2.04, -19], [2.24, -25], [2.34, -29], [2.64, -36], [2.9, -50]]);
         const parts = [[247.6, -15], [329.1, -9], [415.2, -7], [493.2, -6], [623.1, -4], [659.5, -4.5], [741.5, -20], [829.7, -4], [987.8, 0], [1247.6, -16], [1320.3, -5], [1479.7, -12], [1660.7, -18], [1982.4, -13], [2640.5, -15.5], [2959.5, -21], [3310.7, -19], [3967.5, -22.5], [4996.4, -23.6], [5311.3, -17]];
         const r = rng(9);
         for (const [f, d] of parts) {
           // agudos somem mais cedo; 1480 Hz fica mais tempo (como na referência)
-          const hiFade = f > 1600 ? [[0, 0], [0.5, -4], [1.2, -14], [2.9, -40]] : (f > 900 && f < 1400 ? [[0, 0], [1.0, -2], [2.0, -8], [2.9, -14]] : [[0, 0], [2.9, 0]]);
+          const hiFade = sc(f > 1600 ? [[0, 0], [0.5, -4], [1.2, -14], [2.9, -40]] : (f > 900 && f < 1400 ? [[0, 0], [1.0, -2], [2.0, -8], [2.9, -14]] : [[0, 0], [2.9, 0]]));
           const e = env.map(([t, v]) => [t, v + envDb(hiFade, t)]);
-          const dd = f > 400 && f < 1000 ? d - 3 : d;
+          const dd = (f > 400 && f < 1000 ? d - 3 : d) - (f > 2500 ? 4 : 0); // agudos um pouco mais baixos
           for (const det of [-0.0016, 0.0013]) {
-            tone(b, { t: 0, dur: 2.95, f: f * (1 + det), amp: db(dd) * 0.07, env: e, att: f > 600 && f < 700 ? 0.004 : 0.03,
-              ph: r(), vib: [0.59 + r() * 0.2, 0.0007], trem: [0.59, 0.3, r() * 6.28] });
+            tone(b, { t: 0, dur: T(2.95), f: f * PF * (1 + det), amp: db(dd) * 0.07, env: e, att: f > 600 && f < 700 ? 0.004 : 0.02,
+              ph: r(), vib: [0.59 + r() * 0.2, 0.0007], trem: [1.6, 0.3, r() * 6.28] });
           }
         }
         // ré# (311.6 Hz) que aparece na cauda
-        tone(b, { t: 0.4, dur: 2.5, f: 311.6, amp: db(-12) * 0.07, env: [[0, -40], [0.8, -2], [1.5, -6], [2.5, -40]], att: 0.3 });
+        tone(b, { t: T(0.4), dur: T(2.5), f: 311.6 * PF, amp: db(-12) * 0.07, env: sc([[0, -40], [0.8, -2], [1.5, -6], [2.5, -40]]), att: 0.1 });
         // oitavas acima dos parciais médios (a referência tem muitas linhas entre 2 e 10 kHz)
-        for (const [f, d] of parts) if (f > 600 && f < 2700) tone(b, { t: 0, dur: 1.8, f: f * 2.002, amp: db(d - 4) * 0.07, env: [[0, -50], [0.04, -3], [0.3, 0], [0.9, -10], [1.8, -40]], att: 0.02, ph: r(), trem: [0.59, 0.35, r() * 6.28] });
-        // brilho: aglomerado desafinado em ~5,8 kHz + 7,9 kHz
-        for (let k = 0; k < 6; k++) tone(b, { t: 0, dur: 1.8, f: 5782 + k * 23 + r() * 8, amp: db(-6 - r() * 6) * 0.07, tau: 0.8, att: 0.02, ph: r() });
-        tone(b, { t: 0, dur: 1.5, f: 7924, amp: db(-17) * 0.07, tau: 0.6, att: 0.02 });
-        // textura: granulado de ruído agudo (partículas) e grave (rumor), como na referência
-        noise(b, { t: 0, dur: 2.0, amp: 0.05, env: [[0, -40], [0.03, 0], [0.3, -6], [1.0, -16], [2.0, -45]], filt: [['bp', 4500, 4500, 0.6]], seed: 21 });
-        noise(b, { t: 0, dur: 2.6, amp: 0.035, env: [[0, -40], [0.05, 0], [0.6, -6], [1.6, -14], [2.6, -45]], filt: [['bp', 180, 180, 0.9]], seed: 22 });
+        for (const [f, d] of parts) if (f > 600 && f < 2700) tone(b, { t: 0, dur: T(1.8), f: f * PF * 2.002, amp: db(d - 8) * 0.07, env: sc([[0, -50], [0.04, -3], [0.3, 0], [0.9, -10], [1.8, -40]]), att: 0.02, ph: r(), trem: [1.6, 0.35, r() * 6.28] });
+        // brilho: aglomerado desafinado (mais baixo e mais fraco que na referência)
+        for (let k = 0; k < 6; k++) tone(b, { t: 0, dur: T(1.8), f: (5782 + k * 23 + r() * 8) * PF, amp: db(-12 - r() * 6) * 0.07, tau: T(0.8), att: 0.02, ph: r() });
+        // textura: granulado de ruído (partículas) e grave (rumor), como na referência
+        noise(b, { t: 0, dur: T(2.0), amp: 0.035, env: sc([[0, -40], [0.03, 0], [0.3, -6], [1.0, -16], [2.0, -45]]), filt: [['bp', 4500 * PF, 4500 * PF, 0.6]], seed: 21 });
+        noise(b, { t: 0, dur: T(2.6), amp: 0.035, env: sc([[0, -40], [0.05, 0], [0.6, -6], [1.6, -14], [2.6, -45]]), filt: [['bp', 180, 180, 0.9]], seed: 22 });
         return normalize(b);
       };
       function envDb(pts, t) { return 20 * Math.log10(envAt(pts, t)); }

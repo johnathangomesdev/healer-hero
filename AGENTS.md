@@ -46,9 +46,9 @@
   - `tone(b,o)` (envelope em blocos de 32 amostras; opções `f,f1,glide,amp,tau|env,att,ph,vib,trem`)
   - `noise(b,o)` com `filt: [['lp'|'hp'|'bp', f0, f1, q]]` via `biquadRun`; `buzz`, `normalize`.
   - Receitas: `R.heal`, `R.magic`, `R.bow(draw=0.40)`, `R.arrowHit`, `R.sword`, `R.punch`. Uso: `PSFX.get(ctx, nome, ...args)`.
-- As receitas são **cópias procedurais** de referências do usuário (`Downloads\sfx`: bow, heal, magic, punch, sword .mp3), feitas medindo espectrograma, envelope e parciais. Ex.: heal = 8 plins (8419.5, 5017.2, 3746.8, 3337.6, 2820.8, 3165.4×2, 3337.6 Hz) em 0–0.321 s, tau 0.085.
+- As receitas são **cópias procedurais** de referências do usuário (`Downloads\sfx`: bow, heal, magic, punch, sword .mp3), feitas medindo espectrograma, envelope e parciais. Ex.: heal = 8 plins (8419.5, 5017.2, 3746.8, 3337.6, 2820.8, 3165.4×2, 3337.6 Hz) em 0–0.321 s, tau 0.085. Depois, a pedido do usuário (agudos/longos demais), `R.heal` e `R.magic` ganharam fatores `PF` (altura) e `TF` (tempo): heal PF 0.5 / TF 0.6 → 0.5 s; magic PF 0.7 / TF 0.34 → ~1 s (sem o tom de 7.9 kHz).
 - Mapeamento em `SoundFX._custom` (tabela `P`: `[receita, args, ganho, playbackRate]`, variação ±4%):
-  - `SWORD`/`SWORD_CRIT` → sword · `BOW_DRAW` → bow(0.12) (puxada encurtada para caber na animação) · `ARROW_HIT` → ao acertar a flecha · `MAGIC` → Santo/Exorcista (gap 0.6 s, som tem ~2.9 s) · `HEAL` · `PUNCH`/`PUNCH_CRIT` → Monge em postura MONK (`atkIsPunch` em `receiveDamage`).
+  - `SWORD`/`SWORD_CRIT` → sword · `BOW_DRAW` → bow(0.12) (puxada encurtada para caber na animação) · `ARROW_HIT` → ao acertar a flecha · `MAGIC` → Santo/Exorcista (gap 0.6 s, som tem ~1 s; também usado pelo projétil do Mago) · `HEAL` · `PUNCH`/`PUNCH_CRIT` → Monge em postura MONK (`atkIsPunch` em `receiveDamage`).
   - `BOW_RELEASE` é no-op. `WOLF_HOWL` (grave, 190→360→215 Hz, 3 vozes, lowpass 1000), urso e slime continuam com síntese antiga, sem referência.
 - `unlock()` pré-renderiza os buffers PSFX em jobs escalonados no primeiro gesto (~0.5 s total).
 - WAVs exportados para escuta: `Desktop\healer_hero_sfx\` e `Desktop\healer_hero_sfx\copias_procedurais\` (+ `comparacao_espectrogramas.png`).
