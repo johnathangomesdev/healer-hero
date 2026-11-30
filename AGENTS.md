@@ -5,6 +5,7 @@
 - O GitLab antigo (johndev-group/healer-hero) foi abandonado e o remote dele removido — não use.
 - Arquivo principal: `healer_hero_procedural_idle_rpg_prototype.html` (≈7000 linhas, HTML + CSS + JS em um único arquivo, sem build).
 - Idioma da UI e do usuário: português (BR).
+- **Versão visível:** `GAME_VERSION` (logo após `<body>` no `index.html`) aparece no canto superior direito (`#game-version`). Aumente a versão e a data a cada atualização publicada, para o usuário saber se o Pages já atualizou.
 
 > ⚠️ **Nunca leia as linhas `RIG_SRC` (~linha 2490) e `MON_SRC`**: são strings base64 enormes com os sprites recortados. Use Grep com offset/limit e pule essas linhas.
 

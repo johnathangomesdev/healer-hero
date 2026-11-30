@@ -404,9 +404,14 @@
     .ref-glow-6{filter:drop-shadow(0 0 1px #fde68a) drop-shadow(0 0 4px #f59e0b);animation:refPulse 1.6s ease-in-out infinite}
     .ref-glow-9{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #a5f3fc) drop-shadow(0 0 6px #67e8f9);animation:refPulse 1.2s ease-in-out infinite}
     @keyframes refPulse{0%,100%{opacity:1}50%{opacity:.82}}
+    /* versão do jogo no canto superior direito (para saber se o Pages já atualizou) */
+    #game-version{position:fixed;top:calc(4px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));z-index:100001;pointer-events:none;user-select:none;font-family:'Lilita One',sans-serif;font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.72);text-shadow:0 1px 2px rgba(0,0,0,.85)}
 </style>
 </head>
 <body>
+  <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
+  <div id="game-version"></div>
+  <script>const GAME_VERSION = 'v1.1 · 30/11/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
