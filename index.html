@@ -416,7 +416,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'v1.2 · 30/11/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'v1.3 · 30/11/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -7154,7 +7154,8 @@
     // O save usado nas lutas fica só neste navegador (hh_arena_online_save).
     // =========================================================================
     const ARENA_NET = {
-      api: /\.workers\.dev$/.test(location.hostname) ? '' : 'https://healerhero.nhojsilva.workers.dev',
+      // servido pelo próprio Worker (workers.dev ou `wrangler dev` na porta 8787): mesma origem; senão (Pages, itch.io), o Worker publicado
+      api: /\.workers\.dev$/.test(location.hostname) || location.port === '8787' ? '' : 'https://healerhero.nhojsilva.workers.dev',
       local: false, busy: false,
       get token() { try { return localStorage.getItem('hh_arena_token') || ''; } catch (e) { return ''; } },
       set token(v) { try { v ? localStorage.setItem('hh_arena_token', v) : localStorage.removeItem('hh_arena_token'); } catch (e) { } },
@@ -7163,9 +7164,9 @@
     };
     const ARENA_ONLINE_SAVE = 'hh_arena_online_save';
     const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    async function arenaApi(path, method = 'GET', data) {
+    async function arenaApi(path, method = 'GET', data, keepalive = false) {
       const h = { 'content-type': 'application/json' }; if (ARENA_NET.token) h.authorization = 'Bearer ' + ARENA_NET.token;
-      const r = await fetch(ARENA_NET.api + path, { method, headers: h, body: data ? JSON.stringify(data) : undefined });
+      const r = await fetch(ARENA_NET.api + path, { method, headers: h, body: data ? JSON.stringify(data) : undefined, keepalive });
       const j = await r.json().catch(() => ({}));
       if (r.status === 401 && ARENA_NET.token) { ARENA_NET.token = ''; }
       if (!r.ok) throw Object.assign(new Error(j.error || ('erro ' + r.status)), { status: r.status });
@@ -7180,10 +7181,52 @@
       document.getElementById('arena-body').innerHTML = html;
     }
     // conta automática (sem login): criada na 1ª vez que abre a arena; o código da conta leva a conta para outro aparelho
+    let _guestReq = null; // evita criar 2 contas quando o save e a arena pedem ao mesmo tempo
     async function arenaEnsureAccount() {
       if (ARENA_NET.token) return;
-      const r = await arenaApi('/api/auth/guest', 'POST');
-      ARENA_NET.token = r.token; ARENA_NET.code = r.code;
+      if (!_guestReq) _guestReq = arenaApi('/api/auth/guest', 'POST').then(r => { ARENA_NET.token = r.token; ARENA_NET.code = r.code; }).finally(() => { _guestReq = null; });
+      return _guestReq;
+    }
+
+    // =========================================================================
+    // SAVES NA NUVEM — todo save gravado (manual ou autosave) também vai para o servidor, na conta automática
+    // (a mesma da arena; o código da conta leva os saves para outro aparelho). No máximo 1 envio por minuto do
+    // autosave; o manual vai logo. O servidor conta o tempo entre os envios como "tempo de jogo confirmado",
+    // que libera o nível máximo aceito na arena.
+    // =========================================================================
+    const CLOUD = { pending: {}, last: 0, timer: null };
+    const cloudSlotOf = k => (k === SAVE_KEY ? 'manual' : k === AUTOSAVE_KEY ? 'auto' : null);
+    const cloudKeyOf = slot => (slot === 'manual' ? SAVE_KEY : AUTOSAVE_KEY);
+    const cloudOn = () => location.protocol !== 'file:';
+    function cloudSchedule(ms) { clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(() => cloudFlush(), ms); }
+    function cloudQueueSave(key) {
+      const slot = cloudSlotOf(key); if (!slot || !cloudOn()) return;
+      const fresh = !Object.keys(CLOUD.pending).length;
+      CLOUD.pending[slot] = true;
+      if (slot === 'manual') cloudSchedule(2500);
+      else if (fresh) cloudSchedule(Math.max(2500, 60000 - (Date.now() - CLOUD.last)));
+    }
+    // envia UM espaço por vez (o servidor recusa envios a menos de 2 s um do outro)
+    async function cloudFlush(keepalive = false) {
+      CLOUD.timer = null;
+      const slot = CLOUD.pending.manual ? 'manual' : CLOUD.pending.auto ? 'auto' : null;
+      if (!slot) return;
+      let raw = null; try { raw = localStorage.getItem(cloudKeyOf(slot)); } catch (e) { }
+      if (!raw) { delete CLOUD.pending[slot]; return cloudFlush(keepalive); }
+      try {
+        await arenaEnsureAccount();
+        await arenaApi('/api/save', 'PUT', { slot, save: JSON.parse(raw) }, keepalive);
+        delete CLOUD.pending[slot]; CLOUD.last = Date.now();
+        if (Object.keys(CLOUD.pending).length) cloudSchedule(3000);
+      } catch (e) {
+        if (e.status === 400 || e.status === 413) { delete CLOUD.pending[slot]; return; } // save recusado: não insiste
+        cloudSchedule(e.status === 429 ? 5000 : 60000); // sem internet / servidor ocupado: tenta de novo depois
+      }
+    }
+    // saves guardados na nuvem (só se este aparelho já tem conta)
+    async function cloudFetchSaves() {
+      if (!ARENA_NET.token || !cloudOn()) return {};
+      try { return (await arenaApi('/api/save')).saves || {}; } catch (e) { return {}; }
     }
     async function openArenaOnline(msg) {
       const localBtn = '<button id="arena-go-local" class="ar-btn" style="width:100%;margin-top:.6em">Modo local (teste, sem internet)</button>';
@@ -7198,7 +7241,10 @@
         bindLocal(); document.getElementById('arena-retry').onclick = () => openArenaOnline(); return;
       }
       if (document.getElementById('menu-arena').classList.contains('hidden') || ARENA_NET.local) return; // saiu enquanto carregava
-      const t = me.team, hasSave = (() => { try { return !!localStorage.getItem(ARENA_ONLINE_SAVE); } catch (e) { return false; } })();
+      // o save do time fica no servidor: dá para lutar de qualquer aparelho com a mesma conta
+      if (me.save) try { localStorage.setItem(ARENA_ONLINE_SAVE, me.save); } catch (e) { }
+      const t = me.team, hasSave = !!me.save || (() => { try { return !!localStorage.getItem(ARENA_ONLINE_SAVE); } catch (e) { return false; } })();
+      const trustTxt = `Tempo de jogo confirmado pelo servidor: ${fmtTime(me.trusted || 0)} · nível máximo aceito na arena: ${me.maxLevel || '?'}`;
       const saves = [[SAVE_KEY, 'Save manual'], [AUTOSAVE_KEY, 'Autosave']].map(([k, title]) => {
         const sm = saveSummary(k);
         return `<button class="ar-btn" data-reg="${k}" ${sm ? '' : 'disabled'} style="flex:1;text-align:left">${title}<br><span class="ar-sub">${sm ? `Ato ${sm.act} · ${sm.cls} Nv ${sm.lvl}` : 'Vazio'}</span></button>`;
@@ -7210,6 +7256,7 @@
         ${t && !hasSave ? '<div class="ar-sub" style="color:#fde68a">Este navegador não tem a cópia do save do time: registre de novo para lutar daqui.</div>' : ''}
         <h4>REGISTRAR TIME DO SAVE</h4>
         <div style="display:flex;gap:.4em">${saves}</div>
+        <div class="ar-sub" style="margin-top:.2em">${escH(trustTxt)}. O servidor calcula os status do time a partir do save; jogar conectado à internet aumenta o tempo confirmado.</div>
         <button id="arena-fight" class="ar-btn" ${t && hasSave ? '' : 'disabled'} style="width:100%;margin-top:.6em;padding:.45em;font-size:1.1em">⚔ Procurar luta</button>
         <div class="ar-sub" style="text-align:center;margin-top:.2em">${others ? 'O adversário é sorteado entre os jogadores com pontuação perto da sua.' : 'Ainda não há outros jogadores: a luta será um treino contra um time gerado (não vale pontos).'}</div>
         <h4>RANKING ONLINE</h4>
@@ -7257,7 +7304,8 @@
       const sm = saveSummary(key);
       ARENA_NET.busy = true;
       try {
-        await arenaApi('/api/team', 'PUT', { name: arenaPlayer(), info: sm ? `Ato ${sm.act} · ${sm.cls} Nv ${sm.lvl}` : '', members: mem });
+        // o servidor recalcula o time a partir do save; da fotografia só usa o visual (nome, roupas, posição)
+        await arenaApi('/api/team', 'PUT', { name: arenaPlayer(), info: sm ? `Ato ${sm.act} · ${sm.cls} Nv ${sm.lvl}` : '', members: mem, save: JSON.parse(raw) });
         try { localStorage.setItem(ARENA_ONLINE_SAVE, raw); } catch (e) { }
         openArenaOnline('Time registrado!');
       } catch (e) { openArenaOnline('Erro ao registrar: ' + e.message); }
@@ -7305,7 +7353,7 @@
       const t0 = Date.now();
       try {
         const r = await arenaApi('/api/match/result', 'POST', { id: A.matchId, win });
-        arenaResultPanel(win, r.delta, `${r.rating} pts · ${r.w}V ${r.l}D`);
+        arenaResultPanel(win && !r.rejected, r.delta, r.rejected ? 'vitória recusada pelo servidor (rápida demais para os times)' : `${r.rating} pts · ${r.w}V ${r.l}D`);
       } catch (e) { arenaResultPanel(win, null, 'erro ao enviar: ' + escH(e.message)); }
       setTimeout(arenaExit, Math.max(1200, 3200 - (Date.now() - t0)));
     }
@@ -9014,6 +9062,7 @@
         })
       };
       localStorage.setItem(key, JSON.stringify(savePayload));
+      cloudQueueSave(key); // cópia na nuvem
     }
 
     function loadSavedGame(key = SAVE_KEY) {
@@ -9176,7 +9225,8 @@
     }
 
     function refreshMainMenuState() {
-      const hasSave = saveSlotTime(SAVE_KEY) !== null || saveSlotTime(AUTOSAVE_KEY) !== null;
+      // com conta, pode haver save na nuvem (outro aparelho) mesmo sem save local
+      const hasSave = saveSlotTime(SAVE_KEY) !== null || saveSlotTime(AUTOSAVE_KEY) !== null || (!!ARENA_NET.token && cloudOn());
       const btnCont = document.getElementById('menu-btn-continue');
       if (btnCont) btnCont.disabled = !hasSave;
       syncAutosaveButtons();
@@ -9191,8 +9241,11 @@
     function syncAutosaveButtons() { /* o autosave agora é escolhido na janela de saves */ }
     // Janela "Continuar": lista os saves (manual e automático) com um resumo de cada um
     function saveSummary(key) {
+      try { return saveSummaryOf(JSON.parse(localStorage.getItem(key) || 'null')); } catch (_e) { return null; }
+    }
+    function saveSummaryOf(d) {
       try {
-        const d = JSON.parse(localStorage.getItem(key) || 'null'); if (!d) return null;
+        if (!d) return null;
         const cfg = STAGES_DB[d.stageId] || STAGES_DB['1-1'], cyc = d.cycle | 0;
         const STN = { SAINT: 'Santo', EXORCIST: 'Exorcista', MONK: 'Monge' };
         return { t: d.savedAt || 0, act: toRoman(cyc * 5 + cfg.act) + '-' + cfg.sub, diff: diffOf(cyc), lvl: d.hero ? d.hero.level : 1,
@@ -9211,6 +9264,26 @@
           : `<span>${title}</span><small>Vazio</small>`;
         b.onclick = () => { if (loadSavedGame(key)) onLoaded(); };
         host.appendChild(b);
+      });
+      // saves da nuvem mais novos que os deste aparelho (ex.: jogou em outro aparelho com o código da conta)
+      cloudFetchSaves().then(cs => {
+        if (!host.isConnected) return;
+        [['manual', SAVE_KEY, 'Save manual'], ['auto', AUTOSAVE_KEY, 'Autosave']].forEach(([slot, key, title]) => {
+          const c = cs[slot]; if (!c) return;
+          let d; try { d = JSON.parse(c.data); } catch (e) { return; }
+          const loc = saveSummary(key), s = saveSummaryOf(d);
+          if (!s || (loc && loc.t >= s.t - 5000)) return; // o deste aparelho já é igual ou mais novo
+          const b = document.createElement('button');
+          b.className = btnClass;
+          b.innerHTML = `<span>☁ ${title} da nuvem <span style="color:#93c5fd">· ${fmtSaveTime(s.t)}</span></span>
+             <small>Ato ${s.act} <span style="color:${s.diff.color}">${s.diff.name}</span> · ${s.cls} Nv ${s.lvl} · ${s.gold} ouro${s.time ? ' · ' + s.time + ' jogados' : ''}</small>`;
+          b.onclick = () => {
+            if (loc && !confirm(`Trocar o ${title.toLowerCase()} deste aparelho pelo da nuvem (mais novo)?`)) return;
+            try { localStorage.setItem(key, c.data); } catch (e) { return; }
+            if (loadSavedGame(key)) onLoaded();
+          };
+          host.appendChild(b);
+        });
       });
     }
     function openSavePicker() {
@@ -10619,8 +10692,10 @@
       try { saveGameProgress(AUTOSAVE_KEY); } catch (_e) {}
     }
     setInterval(autoSave, 30000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autoSave(); });
-    window.addEventListener('pagehide', autoSave);
+    // ao sair/esconder a aba: autosave e envio imediato do que falta para a nuvem
+    const saveOnLeave = () => { autoSave(); if (Object.keys(CLOUD.pending).length) cloudFlush(true); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
+    window.addEventListener('pagehide', saveOnLeave);
 
     let lastTime = performance.now();
     function loop(now) {
