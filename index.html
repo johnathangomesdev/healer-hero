@@ -689,8 +689,7 @@
           <span class="ui-h1 text-amber-300">🏆 RANKING</span>
           <button id="btn-rank-close" class="icon-btn w-9 h-9 ui-btn">✕</button>
         </div>
-        <div class="ui-tiny text-slate-400">Cada vez que alguém derrota o Necromante entra aqui. Ordem: maior dificuldade vencida, depois o menor tempo de jogo.</div>
-        <div id="rank-body" class="overflow-y-auto max-h-[230px]"></div>
+        <div id="rank-body" class="overflow-y-auto max-h-[260px]"></div>
         <div class="flex items-center justify-between gap-2">
           <span class="ui-tiny text-slate-400">Jogador: <b id="rank-name" class="text-slate-200"></b></span>
           <button id="btn-rank-rename" class="icon-btn ui-btn px-3 py-1">Trocar nome</button>
@@ -7782,7 +7781,8 @@
       if (!raw) { delete CLOUD.pending[slot]; return cloudFlush(keepalive); }
       try {
         await arenaEnsureAccount();
-        await arenaApi('/api/save', 'PUT', { slot, save: JSON.parse(raw) }, keepalive);
+        let name = ''; try { name = localStorage.getItem(NAME_KEY) || ''; } catch (e) { }
+        await arenaApi('/api/save', 'PUT', { slot, save: JSON.parse(raw), name }, keepalive);
         delete CLOUD.pending[slot]; CLOUD.last = Date.now();
         if (Object.keys(CLOUD.pending).length) cloudSchedule(3000);
       } catch (e) {
@@ -9687,9 +9687,33 @@
       const pos = list.indexOf(entry) + 1;
       if (pos > 0 && pos <= 10) setTimeout(() => showBanner(`🏆 ${entry.name} entrou no Ranking em #${pos} (${D.name}, ${fmtTime(entry.time)})!`), 1200);
     }
-    function renderRanking() {
-      const list = rankLoad(), STN = { SAINT: 'Santo', EXORCIST: 'Exorcista', MONK: 'Monge' };
+    // Ranking ONLINE: todos os jogadores com save na nuvem, pelo ponto mais longe que chegaram (servidor: /api/progress).
+    // Sem internet (ou abrindo o arquivo no PC), mostra a lista antiga deste navegador.
+    let _rankOnline = null;
+    async function renderRanking() {
       document.getElementById('rank-name').textContent = (() => { try { return localStorage.getItem(NAME_KEY) || '—'; } catch (e) { return '—'; } })();
+      const body = document.getElementById('rank-body');
+      if (cloudOn()) {
+        if (!_rankOnline) body.innerHTML = '<div class="ui-body text-slate-400 text-center py-6">Carregando ranking…</div>';
+        try { _rankOnline = await arenaApi('/api/progress'); } catch (e) { _rankOnline = null; }
+        if (_rankOnline) return renderRankingOnline(_rankOnline);
+      }
+      renderRankingLocal();
+    }
+    function renderRankingOnline(R) {
+      const STN = { SAINT: 'Santo', EXORCIST: 'Exorcista', MONK: 'Monge' };
+      const row = (e, i) => { const d = diffOf(e.cycle || 0); return `<tr class="border-t border-slate-700/60 ${e.me ? 'text-sky-200' : i < 3 ? 'text-amber-200' : ''}" ${e.me ? 'style="background:rgba(56,189,248,.12)"' : ''}>
+          <td class="px-1">${['🥇', '🥈', '🥉'][e.pos - 1] || e.pos}</td><td class="px-1">${escH(e.name)}${e.me ? ' <span class="ui-tiny">(você)</span>' : ''}</td>
+          <td class="px-1" style="color:${d.color}">${e.act ? d.name : '—'}</td><td class="px-1 text-right">${e.act ? toRoman(e.act) + ' <span class="ui-tiny text-slate-400">' + e.stage + '</span>' : 'Tutorial'}</td>
+          <td class="px-1 text-right">${e.level}</td><td class="px-1">${STN[e.stance] || '—'}</td><td class="px-1 text-right tabular-nums">${fmtTime(e.time)}</td></tr>`; };
+      document.getElementById('rank-body').innerHTML = `<div class="ui-tiny text-slate-400 mb-1">${R.total} jogadores · ordem: dificuldade, ato e fase mais longe, depois o nível</div>
+        <table class="w-full ui-body text-slate-200">
+        <thead><tr class="text-slate-400 ui-tiny text-left"><th class="px-1">#</th><th class="px-1">Jogador</th><th class="px-1">Dificuldade</th><th class="px-1 text-right">Ato</th><th class="px-1 text-right">Nível</th><th class="px-1">Classe</th><th class="px-1 text-right">Tempo</th></tr></thead>
+        <tbody>${R.list.map(row).join('')}${R.mine ? `<tr><td colspan="7" class="text-center text-slate-500">…</td></tr>` + row(R.mine, R.mine.pos - 1) : ''}</tbody></table>`;
+      const me = document.querySelector('#rank-body tr[style]'); if (me) me.scrollIntoView({ block: 'nearest' });
+    }
+    function renderRankingLocal() {
+      const list = rankLoad(), STN = { SAINT: 'Santo', EXORCIST: 'Exorcista', MONK: 'Monge' };
       document.getElementById('rank-body').innerHTML = list.length ? `<table class="w-full ui-body text-slate-200">
         <thead><tr class="text-slate-400 ui-tiny text-left"><th class="px-1">#</th><th class="px-1">Jogador</th><th class="px-1">Dificuldade</th><th class="px-1 text-right">Ato</th><th class="px-1 text-right">Tempo</th><th class="px-1 text-right">Nível</th><th class="px-1">Classe</th></tr></thead>
         <tbody>${list.map((e, i) => { const d = diffOf(e.cycle); return `<tr class="border-t border-slate-700/60 ${i < 3 ? 'text-amber-200' : ''}">
@@ -10068,7 +10092,11 @@
     document.getElementById('btn-vic-rank').onclick = openRanking;
     document.getElementById('menu-btn-ranking').onclick = openRanking;
     document.getElementById('btn-rank-close').onclick = () => document.getElementById('modal-ranking').classList.add('hidden');
-    document.getElementById('btn-rank-rename').onclick = () => { playerName(true); renderRanking(); };
+    document.getElementById('btn-rank-rename').onclick = async () => {
+      const n = playerName(true);
+      if (cloudOn() && ARENA_NET.token) { try { await arenaApi('/api/name', 'POST', { name: n }); } catch (e) { } }
+      renderRanking();
+    };
     document.getElementById('btn-def-act').onclick = () => startStage(actStartId(STAGES_DB[state.stageId] || STAGES_DB['1-1']));
 
     // =========================================================================
@@ -11471,7 +11499,9 @@
       'Obrigado por jogar Healer Hero! Você pode fechar esta aba': 'Thanks for playing Healer Hero! You can close this tab',
       'Healer Hero é jogado na horizontal': 'Healer Hero is played in landscape', 'GIRE O CELULAR': 'ROTATE YOUR PHONE',
       'Healer Hero — A luz que cura, a luz que purifica': 'Healer Hero — The light that heals, the light that purifies',
-      'Carregando…': 'Loading…', 'Carregando': 'Loading',
+      'Carregando…': 'Loading…', 'Carregando': 'Loading', 'Carregando ranking…': 'Loading ranking…',
+      'ordem: dificuldade, ato e fase mais longe, depois o nível': 'order: furthest difficulty, act and stage, then level', 'jogadores': 'players',
+      'Aventureiro': 'Adventurer', 'Tutorial': 'Tutorial',
       // ---- ranking local
       '🏆 RANKING': '🏆 RANKING', '🏆 Ranking': '🏆 Ranking', 'Jogador:': 'Player:', 'Jogador': 'Player', 'Trocar nome': 'Change name', 'Seu nome para o ranking': 'Your name for the ranking',
       'Cada vez que alguém derrota o Necromante entra aqui. Ordem: maior dificuldade vencida, depois o menor tempo de jogo': 'Everyone who defeats the Necromancer is listed here. Order: highest difficulty beaten, then shortest play time',
