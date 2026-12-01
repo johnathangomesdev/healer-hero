@@ -105,6 +105,28 @@
     #menu-arena .ar-row { background: rgba(40, 22, 10, 0.78); border-color: rgba(214, 168, 82, 0.3); }
     #menu-arena .ar-btn { background: rgba(70, 40, 16, 0.92); border-color: rgba(214, 168, 82, 0.75); color: #fdebc8; }
     #menu-buttons.hidden, #menu-saves.hidden, #menu-arena.hidden { display: none; }
+    /* caixa de novidades (patch notes) à esquerda do menu inicial; some quando abre Arena/Saves/Configurações */
+    #menu-patch {
+      position: absolute; left: 3%; top: 31%; bottom: 25%; width: clamp(160px, 21%, 300px); display: flex; flex-direction: column;
+      padding: clamp(8px, 2.2cqh, 18px) clamp(10px, 1.6cqw, 20px);
+      border: 0 solid transparent; border-image: url('icons/ui/ui-panel.png') 112 fill / clamp(18px, 5cqh, 34px) / clamp(6px, 1.6cqh, 11px) stretch;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7)); color: #fdebc8;
+    }
+    #menu-patch h3 { margin: 0 0 .35em; font-family: 'Titan One', sans-serif; font-size: clamp(11px, 3cqh, 19px); letter-spacing: .06em; color: #ffd34d; text-shadow: 0 2px 0 #1b0b03; }
+    #patch-list { overflow-y: auto; flex: 1; min-height: 0; padding-right: .3em; font-size: clamp(9px, 2.2cqh, 14px); line-height: 1.35; }
+    #patch-list .pv { font-family: 'Titan One', sans-serif; color: #fde68a; margin: .5em 0 .2em; font-size: 1.05em; }
+    #patch-list .pv:first-child { margin-top: 0; }
+    #patch-list .pv small { color: rgba(253, 235, 200, .55); font-family: inherit; font-size: .8em; margin-left: .3em; }
+    #patch-list ul { margin: 0; padding: 0; list-style: none; }
+    #patch-list li { margin: .18em 0; padding-left: 1.1em; position: relative; }
+    #patch-list li::before { content: '•'; position: absolute; left: .25em; color: #d6a852; }
+    #patch-list li b { font-weight: normal; font-family: 'Titan One', sans-serif; font-size: .82em; padding: 0 .35em; border-radius: .3em; margin-right: .25em; }
+    #patch-list li b.new { background: rgba(34, 197, 94, .28); color: #bbf7d0; }
+    #patch-list li b.fix { background: rgba(56, 189, 248, .25); color: #bae6fd; }
+    #patch-list li b.chg { background: rgba(251, 191, 36, .25); color: #fde68a; }
+    #patch-list::-webkit-scrollbar { width: 6px; } #patch-list::-webkit-scrollbar-thumb { background: rgba(214, 168, 82, .5); border-radius: 3px; }
+    #main-menu:has(#menu-arena:not(.hidden)) #menu-patch, #main-menu:has(#menu-saves:not(.hidden)) #menu-patch,
+    #main-menu:has(#menu-settings:not(.hidden)) #menu-patch, #main-menu:has(#modal-ranking:not(.hidden)) #menu-patch { display: none; }
     html.cloud #menu-corner-tl, html.cloud #dev-panel, html.cloud #sprite-editor, html.cloud #arena-go-local { display: none !important; }
     #menu-arena {
       position: absolute; right: 3%; top: 14%; width: clamp(300px, 56%, 700px); max-height: 82%; overflow-y: auto; padding: 1.2cqh 1.4cqw; border-radius: 0.9em;
@@ -540,7 +562,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0 · 01/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.1 · 01/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -611,6 +633,8 @@
         <button id="menu-btn-settings" class="menu-btn">Configurações</button>
         <button id="menu-btn-exit" class="menu-btn">Sair</button>
       </div>
+      <!-- novidades (preenchido por renderPatchNotes a partir de PATCH_NOTES) -->
+      <div id="menu-patch"><h3 id="patch-title">NOVIDADES</h3><div id="patch-list"></div></div>
       <!-- canto superior esquerdo: ferramentas de desenvolvimento -->
       <div id="menu-corner-tl">
         <button id="menu-btn-dev" class="menu-btn corner dev"><span class="dev-dot"></span>Dev</button>
@@ -11442,6 +11466,41 @@
     const saveOnLeave = () => { autoSave(); if (Object.keys(CLOUD.pending).length) cloudFlush(true); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
     window.addEventListener('pagehide', saveOnLeave);
+
+    // =========================================================================
+    // NOVIDADES (patch notes) — caixa à esquerda do menu inicial. A cada atualização publicada, acrescente
+    // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
+    // =========================================================================
+    const PATCH_NOTES = [
+      { v: 'Demo 1.0.1', d: '01/12/2026', items: [
+        ['new', 'Ranking online: agora mostra todos os jogadores, por até onde cada um chegou', 'Online ranking: now shows every player, ordered by how far they got'],
+        ['new', 'Escolha o nome do seu time na aba Time da Arena', 'Pick your team name in the Arena\'s Team tab'],
+        ['new', 'Quem terminou o tutorial entra sozinho na Arena e pode ser desafiado', 'Players who finished the tutorial join the Arena automatically and can be challenged'],
+        ['new', 'Esta caixa de novidades', 'This patch notes box'],
+      ] },
+      { v: 'Demo 1.0', d: '30/11/2026', items: [
+        ['new', 'Jogo em inglês (escolha o idioma nas Configurações)', 'English language (choose it in Settings)'],
+        ['new', 'Músicas medievais no menu, nas fases e contra alfas e chefes, com volume separado dos efeitos', 'Medieval music for the menu, stages and alpha/boss fights, with its own volume'],
+        ['new', 'Arena no coliseu, com plateia, abas Time / Lutar / Ranking e escolha de formação', 'Colosseum Arena with a crowd, Team / Fight / Ranking tabs and formation'],
+        ['new', 'Saves na nuvem: continue em outro aparelho com o código da conta', 'Cloud saves: continue on another device with your account code'],
+        ['new', 'Monstros mudam de cor a cada dificuldade', 'Monsters change color on each difficulty'],
+        ['new', 'Tutorial escrito em pergaminho', 'Tutorial written on parchment'],
+        ['new', 'Cosmético do Boxeador: derrote 10.000 monstros no soco com o Monge', 'Boxer cosmetic: defeat 10,000 monsters with the Monk\'s punches'],
+        ['chg', 'Visual novo: fonte, molduras, título e ícones', 'New look: font, frames, title and icons'],
+        ['fix', 'Travamentos na Arena quando as skills disparavam', 'Arena stutter when skills fired'],
+        ['fix', 'Flechas do coliseu de cabeça para baixo', 'Upside-down arrows in the colosseum'],
+        ['fix', 'Capuzes apareciam como cabelo na bolsa', 'Hoods showed up as hair in the bag'],
+      ] },
+    ];
+    function renderPatchNotes() {
+      const en = typeof LANG !== 'undefined' && LANG === 'en';
+      const TAG = en ? { new: 'New', fix: 'Fix', chg: 'Change' } : { new: 'Novo', fix: 'Correção', chg: 'Mudança' };
+      const el = document.getElementById('patch-list'); if (!el) return;
+      document.getElementById('patch-title').textContent = en ? 'PATCH NOTES' : 'NOVIDADES';
+      el.innerHTML = PATCH_NOTES.map(p => `<div class="pv">${escH(p.v)}<small>${escH(p.d)}</small></div><ul>${p.items.map(([t, pt, e]) =>
+        `<li><b class="${t}">${TAG[t] || ''}</b>${escH(en ? e : pt)}</li>`).join('')}</ul>`).join('');
+    }
+    setTimeout(renderPatchNotes, 0);
 
     // =========================================================================
     // ESTATÍSTICAS ANÔNIMAS (painel do desenvolvedor em /api/painel no Worker).
