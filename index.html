@@ -537,7 +537,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0 · 30/11/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0 · 01/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -11389,6 +11389,70 @@
     const saveOnLeave = () => { autoSave(); if (Object.keys(CLOUD.pending).length) cloudFlush(true); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
     window.addEventListener('pagehide', saveOnLeave);
+
+    // =========================================================================
+    // ESTATÍSTICAS ANÔNIMAS (painel do desenvolvedor em /api/painel no Worker).
+    // Sem dado pessoal: um id aleatório do aparelho (hh_vid), um id por sessão, tempo ativo (aba visível),
+    // fase/nível/classe e os cliques (elemento + posição relativa na tela). Envia a cada 45 s e ao sair.
+    // Não roda em file://, localhost nem em navegador automatizado (testes/gravação de vídeo).
+    // =========================================================================
+    const TELEM = (() => {
+      const off = location.protocol === 'file:' || /^(localhost|127\.|192\.168\.)/.test(location.hostname) && location.port !== '8787'
+        || navigator.webdriver || /Headless/.test(navigator.userAgent);
+      const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      let vid = ''; try { vid = localStorage.getItem('hh_vid') || ''; if (!vid) localStorage.setItem('hh_vid', vid = rid()); } catch (e) { vid = rid(); }
+      const T = { off, sid: rid(), vid, start: Date.now(), play: 0, arena: false, clk: [], lastTick: performance.now() };
+      const ref = document.referrer || '';
+      T.host = /itch/.test(ref) || /itch\.zone$/.test(location.hostname) ? 'itch' : /github\.io$/.test(location.hostname) ? 'github' : /workers\.dev$/.test(location.hostname) ? 'site' : location.hostname.slice(0, 30);
+      T.mob = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) ? 1 : 0;
+      const screenOf = () => (state.arenaMode ? 'arena' : state.inMainMenu ? 'menu' : 'jogo');
+      // nome curto do que foi clicado: id do elemento (ou do pai mais próximo com id), gaveta, ou o texto do botão
+      function keyOf(el) {
+        if (!el || !el.closest) return '?';
+        if (el.tagName === 'CANVAS') return 'cenario';
+        const b = el.closest('button,a,[data-drawer],[data-tab],[id]');
+        if (!b) return 'fundo';
+        if (b.dataset && b.dataset.drawer != null) return 'gaveta-' + b.dataset.drawer;
+        if (b.dataset && b.dataset.tab) return 'aba-' + b.dataset.tab;
+        if (b.id) return b.id.slice(0, 40);
+        const t = (b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+        return (b.tagName.toLowerCase() + (t ? ':' + t : ''));
+      }
+      if (!off) {
+        document.addEventListener('pointerdown', ev => {
+          if (T.clk.length >= 120) return;
+          const w = innerWidth || 1, h = innerHeight || 1;
+          T.clk.push([Date.now() - T.start, screenOf(), keyOf(ev.target), Math.round(ev.clientX / w * 1000), Math.round(ev.clientY / h * 1000)]);
+        }, true);
+        // tempo ATIVO: só conta com a aba visível e no máximo 5 s por passo (computador dormindo não vale)
+        setInterval(() => {
+          const now = performance.now(), d = (now - T.lastTick) / 1000; T.lastTick = now;
+          if (document.visibilityState === 'visible') T.play += Math.min(d, 5);
+          if (state.arenaMode) T.arena = true;
+        }, 1000);
+        setInterval(() => send(false), 45000);
+        setTimeout(() => send(false), 8000);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(true); });
+        window.addEventListener('pagehide', () => send(true));
+      }
+      function send(leaving) {
+        if (off) return;
+        let h = null; try { h = partySlots.find(a => a && a.isHealer); } catch (e) { }
+        const cfg = STAGES_DB[state.stageId] || { act: 1 };
+        const body = JSON.stringify({
+          sid: T.sid, vid: T.vid, start: T.start, ver: typeof GAME_VERSION === 'string' ? GAME_VERSION.slice(0, 40) : '', host: T.host, lang: LANG, mob: T.mob,
+          play: Math.round(T.play), arena: T.arena ? 1 : 0,
+          st: { lvl: h ? h.level : 0, stage: state.tutorialCompleted || state.stageId !== '1-1' ? state.stageId : '1-1', act: displayAct(cfg), cyc: state.cycle || 0, stance: state.tutorialCompleted ? state.stance : '', tut: state.tutorialCompleted ? 1 : 0 },
+          clk: T.clk.splice(0),
+        });
+        const url = ARENA_NET.api + '/api/t';
+        try {
+          if (leaving && navigator.sendBeacon) navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+          else fetch(url, { method: 'POST', body, headers: { 'content-type': 'text/plain' }, keepalive: true }).catch(() => { });
+        } catch (e) { }
+      }
+      return T;
+    })();
 
     // =========================================================================
     // IDIOMA (PT-BR / EN) — o jogo é escrito em português; em inglês, uma camada de tradução troca os textos
