@@ -2376,6 +2376,14 @@
 
     let partySlots = { 0: null, 1: null, 2: null };
     let activeEnemies = [];
+    // personagens humanos (pai, irmã infectada, rivais da arena) que saíram do time/inimigos mas ainda tombam
+    // como heróis e mercenários (cai de lado e some), em vez de explodir como monstro
+    let fallenBodies = [];
+    function fallBody(ent) {
+      ent.isDead = true; ent.anim = null; ent.hp = 0;
+      ent.deathTimer = 2.4;
+      if (!fallenBodies.includes(ent)) fallenBodies.push(ent);
+    }
     // ícones de ouro e DPE no estilo do jogo (contorno preto, brilho), usados no HUD e no canvas
     const GOLD_SVG = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="17" r="13" fill="#0d0b12"/><circle cx="16" cy="15.5" r="13" fill="#d97706" stroke="#0d0b12" stroke-width="2.4"/><circle cx="16" cy="15.5" r="9.6" fill="#fcd34d" stroke="#b45309" stroke-width="1.6"/><path d="M16 9.5v12M10.5 14.5h11" stroke="#d97706" stroke-width="3" stroke-linecap="round"/><path d="M8.2 11.5a8.6 8.6 0 0 1 6-5.2" stroke="#fffbeb" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".9"/></svg>', DPE_SVG = '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><polygon points="16,3 27,12.5 16,30 5,12.5" fill="#581c87" stroke="#0d0b12" stroke-width="2.4" stroke-linejoin="round"/><polygon points="16,3 27,12.5 16,12.5" fill="#e9d5ff"/><polygon points="16,3 5,12.5 16,12.5" fill="#c084fc"/><polygon points="5,12.5 16,12.5 16,30" fill="#a855f7"/><polygon points="27,12.5 16,12.5 16,30" fill="#7e22ce"/><polygon points="16,3 27,12.5 16,30 5,12.5" fill="none" stroke="#0d0b12" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 12.5h22" stroke="#0d0b12" stroke-width="1.2"/><path d="M10 11l4-4.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".9"/></svg>';
     // SVG rasterizado UMA vez num canvas (desenhar SVG direto no canvas a cada quadro é muito lento)
@@ -2837,6 +2845,7 @@
 
     function startStage(stageId) {
       state.waveTrans = null; // cancela transição de onda em andamento
+      fallenBodies = [];
       // vida e mortes continuam de uma fase para a outra; só cura/revive no início do ato ou ao tentar de novo após derrota
       const wasDefeated = state.isDefeated || getLivingAllies().length === 0;
       if (stageId === 'NEXT_CYCLE') { // venceu o Necromante: sobe a dificuldade e volta ao "Ato 1"
@@ -2945,7 +2954,7 @@
         const father = partySlots[0];
         const dropX = father ? father.x : 225;
         if (father) {
-          spawnMonsterGibs(father.x, father.y - 14, 'TANK', false);
+          fallBody(father);
           partySlots[0] = null;
         }
         spawnPhysicalDrop('ITEM', 1, dropX, GROUND_Y, 'FATHER_WRAPS');
@@ -3074,14 +3083,15 @@
     function handleEntityDeath(entity, killer, wasPurified) {
       if (entity.faction === 'UNDEAD' && entity.arena) { // rival da arena: sem recompensa, sem drop
         activeEnemies = activeEnemies.filter(e => e !== entity);
-        spawnMonsterGibs(entity.x, entity.y - 14, 'TANK', false);
+        fallBody(entity);
         if (state.arenaMode && !activeEnemies.some(e => e.arena && !e.isDead)) arenaEnd(true);
         scheduleRefreshUI();
         return;
       }
       if (entity.faction === 'UNDEAD') {
         activeEnemies = activeEnemies.filter(e => e !== entity);
-        spawnMonsterGibs(entity.x, entity.y - 14, entity.rig, entity.isBoss, entity.isCursedSister ? '' : diffTint(state.cycle));
+        if (entity.isCursedSister) fallBody(entity); // a irmã tomba como gente, não explode
+        else spawnMonsterGibs(entity.x, entity.y - 14, entity.rig, entity.isBoss, diffTint(state.cycle));
         if (entity.rig.includes('SLIME')) sfx.play('SLIME_BIG'); // slime estoura
 
         // Drops físicos no chão para serem coletados pelo cursor do mouse do jogador!
@@ -3730,6 +3740,10 @@
       const enemies = getLivingEnemies();
       const allies = getLivingAllies();
 
+      if (fallenBodies.length) {
+        for (const b of fallenBodies) b.deathTimer -= dt;
+        fallenBodies = fallenBodies.filter(b => b.deathTimer > 0);
+      }
       const runAllies = () => {
       for (const s of [0, 1, 2]) {
         const a = partySlots[s];
@@ -5330,6 +5344,7 @@
         if (a && (!a.isDead || a.deathTimer > 0)) list.push(a);
       }
       for (const e of activeEnemies) if (!e.isDead) list.push(e);
+      for (const b of fallenBodies) if (b.deathTimer > 0 && !list.includes(b)) list.push(b);
       list.sort((a, b) => a.y - b.y);
 
       // poeira dos passos (atrás dos personagens)
@@ -7678,7 +7693,7 @@
       arenaStart(rv);
     }
     function arenaStart(rv) {
-      state.arenaMode = { rival: rv };
+      state.arenaMode = { rival: rv }; fallenBodies = [];
       document.getElementById('hud-root').classList.add('arena-hud'); // HUD da arena: só skills + conjuração automática
       if (state.activeDrawer >= 0) toggleDrawer(state.activeDrawer);
       state.waveTrans = null; state.isScrolling = false; state.isDefeated = false; state.isVictory = false; state.waveClearing = false;
@@ -7794,7 +7809,7 @@
     }
     // volta para a tela da Arena no menu inicial (o estado carregado do save é descartado)
     function arenaExit() {
-      state.arenaMode = null; activeEnemies = []; arrowShots = [];
+      state.arenaMode = null; activeEnemies = []; arrowShots = []; fallenBodies = [];
       document.getElementById('hud-root').classList.remove('arena-hud');
       arenaOverlay('');
       state.inMainMenu = true;
@@ -11611,6 +11626,8 @@
         ['chg', 'Android: um toque abre o jogo em tela cheia já na horizontal (sem precisar girar o celular)', 'Android: one tap opens the game in fullscreen, already in landscape (no need to rotate your phone)'],
         ['fix', 'A barra de vida do Mago mercenário fica na mesma altura dos outros personagens', 'The Mage mercenary\'s health bar is now at the same height as the other characters'],
         ['fix', 'A recarga da ultimate dos mercenários continua durante a caminhada até a próxima onda', 'Mercenary ultimates keep recharging while walking to the next wave'],
+        ['fix', 'Mago: o cabelo não aparece mais por trás do chapéu', 'Mage: hair no longer shows behind the hat'],
+        ['chg', 'O Pai, a Irmã e os rivais da Arena caem ao morrer, em vez de explodir como monstros', 'The Father, the Sister and Arena rivals now fall when they die, instead of bursting like monsters'],
       ] },
       { v: 'Demo 1.0.1', d: '01/12/2026', items: [
         ['new', 'Ranking online: agora mostra todos os jogadores, por até onde cada um chegou', 'Online ranking: now shows every player, ordered by how far they got'],
