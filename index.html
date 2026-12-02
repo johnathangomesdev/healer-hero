@@ -562,7 +562,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0.1 · 01/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.2 · 02/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -3206,14 +3206,21 @@
     function tickMercUltimates(dt) {
       for (const r of arrowRain) { r.t += dt; }
       arrowRain = arrowRain.filter(r => r.t < r.fall + 0.25);
-      if (state.isDefeated || state.isVictory || state.isScrolling || state.awaitingAct2Lock) return;
+      if (state.isDefeated) return;
+      // a recarga continua durante a caminhada entre ondas (igual às skills do herói)
+      for (const s of [0, 1, 2]) {
+        const a = partySlots[s];
+        if (!a || a.isDead || !a.mercKey || !MERC_ULT[a.mercKey]) continue;
+        const U = MERC_ULT[a.mercKey];
+        if (a.ultCd === undefined) a.ultCd = U.cd * 0.5;
+        a.ultCd = Math.max(0, a.ultCd - dt);
+      }
+      if (state.isVictory || state.isScrolling || state.awaitingAct2Lock) return;
       const enemies = getLivingEnemies();
       for (const s of [0, 1, 2]) { // a formação pode pôr o mercenário em qualquer posição
         const a = partySlots[s];
         if (!a || a.isDead || !a.mercKey || !MERC_ULT[a.mercKey]) continue;
         const U = MERC_ULT[a.mercKey];
-        if (a.ultCd === undefined) a.ultCd = U.cd * 0.5;
-        a.ultCd -= dt;
         // o auto-ataque não segura a ultimate (a arqueira ataca sem parar e nunca ficava sem animação)
         if (a.ultCd > 0 || (a.anim && a.anim.kind !== 'ATTACK')) continue;
         const pow = a.getPow();
@@ -6675,7 +6682,6 @@
       if (r === 'MINI_CORRUPTED_SLIME') return -30;
       if (r.includes('SLIME')) return ent.isBoss ? -65 : -39;
       if (r === 'ZOMBIE_MAGE_BOSS') return -75;
-      if (r === 'MAGE') return -60; // chapéu pontudo
       return ent.isBoss ? -62 : -49;
     }
     function drawSpriteBeast(g, ent) {
@@ -11472,6 +11478,10 @@
     // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
     // =========================================================================
     const PATCH_NOTES = [
+      { v: 'Demo 1.0.2', d: '02/12/2026', items: [
+        ['fix', 'A barra de vida do Mago mercenário fica na mesma altura dos outros personagens', 'The Mage mercenary\'s health bar is now at the same height as the other characters'],
+        ['fix', 'A recarga da ultimate dos mercenários continua durante a caminhada até a próxima onda', 'Mercenary ultimates keep recharging while walking to the next wave'],
+      ] },
       { v: 'Demo 1.0.1', d: '01/12/2026', items: [
         ['new', 'Ranking online: agora mostra todos os jogadores, por até onde cada um chegou', 'Online ranking: now shows every player, ordered by how far they got'],
         ['new', 'Escolha o nome do seu time na aba Time da Arena', 'Pick your team name in the Arena\'s Team tab'],
