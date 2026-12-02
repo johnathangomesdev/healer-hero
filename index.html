@@ -421,6 +421,24 @@
     #modal-ranking .ui-tiny { font-family: 'Titan One', 'Arial Black', sans-serif; font-size: clamp(10px, 1.6vh, 13px); letter-spacing: 0.04em; }
     #modal-ranking .ui-h1, #modal-ranking .ui-btn, #modal-ranking .ui-tiny { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7); }
     #modal-ranking #rank-body { max-height: 55vh; }
+    /* Avaliação / sugestão / reportar bug (fora da HUD: abre no menu inicial e no jogo) */
+    #modal-feedback .ui-h1   { font-family: 'Titan One', 'Arial Black', sans-serif; font-size: clamp(16px, 2.6vh, 24px); letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+    #modal-feedback .ui-btn  { font-family: 'Titan One', 'Arial Black', sans-serif; font-size: clamp(12px, 2vh, 17px); letter-spacing: 0.04em; text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+    #modal-feedback .ui-body { font-family: 'Inter', sans-serif; font-weight: 600; font-size: clamp(12px, 2vh, 15px); }
+    #modal-feedback .ui-tiny { font-family: 'Inter', sans-serif; font-weight: 600; font-size: clamp(10px, 1.6vh, 12px); }
+    #fb-stars { display: flex; justify-content: center; gap: .25em; }
+    #fb-stars button { background: none; border: 0; padding: 0 .05em; cursor: pointer; font-size: clamp(30px, 6vh, 46px); line-height: 1;
+      color: #475569; text-shadow: 0 2px 0 #0f172a; transition: transform .1s ease, color .1s ease; }
+    #fb-stars button.on { color: #facc15; text-shadow: 0 2px 0 #713f12, 0 0 10px rgba(250,204,21,.55); }
+    @media (hover: hover) { #fb-stars button:hover { transform: scale(1.15); } }
+    #fb-cats { display: flex; justify-content: center; gap: .4em; flex-wrap: wrap; }
+    #fb-cats button { border-radius: 999px; padding: .2em .9em; border: 2px solid #475569; background: rgba(15,23,42,.7); color: #cbd5e1; cursor: pointer; }
+    #fb-cats button.on { border-color: #4ade80; color: #bbf7d0; background: rgba(20,83,45,.55); }
+    #fb-text { width: 100%; min-height: 6.5em; resize: vertical; border-radius: 10px; padding: .55em .7em; background: rgba(2,6,23,.75);
+      border: 2px solid #334155; color: #e2e8f0; outline: none; }
+    #fb-text:focus { border-color: #fbbf24; }
+    #fb-msg.ok { color: #86efac; } #fb-msg.err { color: #fca5a5; }
+    .menu-rank.bug svg { filter: drop-shadow(0 3px 0 #052e16) drop-shadow(0 0 10px rgba(248,113,113,.45)); }
 
     #arena-canvas {
       width: 100%;
@@ -669,6 +687,16 @@
         <img class="rank-ico" src="icons/menu-ranking.png" alt="" draggable="false">
         <span>Ranking</span>
       </button>
+      <button id="menu-btn-bug" class="menu-rank bug" aria-label="Reportar bug">
+        <svg viewBox="0 0 32 32" stroke="#1b1220" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M9 13 4 10M23 13l5-3M8.5 18.5H3M23.5 18.5H29M9 24l-4 3M23 24l4 3" fill="none"/>
+          <path d="M11.5 10.5a4.5 4.5 0 0 1 9 0Z" fill="#fca5a5"/>
+          <rect x="8.5" y="10.5" width="15" height="17" rx="7.5" fill="#ef4444"/>
+          <path d="M16 11v16" fill="none"/>
+          <path d="M13 6.5 11.5 4M19 6.5 20.5 4" fill="none"/>
+        </svg>
+        <span>Bug</span>
+      </button>
       <a class="menu-rank social yt" href="https://www.youtube.com/@JohnDev1" target="_blank" rel="noopener" aria-label="YouTube">
         <svg viewBox="0 0 32 32" stroke="#1b1220" stroke-width="2" stroke-linejoin="round">
           <rect x="2.5" y="6.5" width="27" height="19" rx="6" fill="#ef4444"/>
@@ -743,6 +771,28 @@
         <div class="flex items-center justify-between gap-2">
           <span class="ui-tiny text-slate-400">Jogador: <b id="rank-name" class="text-slate-200"></b></span>
           <button id="btn-rank-rename" class="icon-btn ui-btn px-3 py-1">Trocar nome</button>
+        </div>
+      </div>
+    </div>
+    <!-- MODAL: AVALIAÇÃO / SUGESTÃO / REPORTAR BUG (FEEDBACK, envia para /api/feedback no Worker) -->
+    <div id="modal-feedback" class="hidden absolute inset-0 bg-slate-950/75 flex items-center justify-center p-3" style="z-index:80">
+      <div class="glass-drawer rounded-2xl p-4 w-full max-w-[480px] border-2 border-amber-400/80 flex flex-col gap-2.5 max-h-full overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <span id="fb-title" class="ui-h1 text-amber-300">Avalie o jogo</span>
+          <button id="fb-close" class="icon-btn w-9 h-9 ui-btn" aria-label="Fechar">✕</button>
+        </div>
+        <div id="fb-sub" class="ui-body text-slate-300"></div>
+        <div id="fb-stars" role="radiogroup" aria-label="Nota">
+          <button type="button" data-v="1" aria-label="1 estrela">★</button><button type="button" data-v="2" aria-label="2 estrelas">★</button><button type="button" data-v="3" aria-label="3 estrelas">★</button><button type="button" data-v="4" aria-label="4 estrelas">★</button><button type="button" data-v="5" aria-label="5 estrelas">★</button>
+        </div>
+        <div id="fb-cats" class="ui-btn">
+          <button type="button" data-c="sugestao" class="on">Sugestão</button><button type="button" data-c="comentario">Comentário</button>
+        </div>
+        <textarea id="fb-text" class="ui-body" maxlength="1000" placeholder="Escreva aqui (opcional)"></textarea>
+        <div id="fb-msg" class="ui-tiny text-slate-400"></div>
+        <div class="flex justify-end gap-2">
+          <button id="fb-skip" class="icon-btn ui-btn px-3 py-1.5">Agora não</button>
+          <button id="fb-send" class="icon-btn ui-btn px-4 py-1.5 border-emerald-400 text-emerald-200">Enviar</button>
         </div>
       </div>
     </div>
@@ -1149,6 +1199,7 @@
           <button id="btn-sys-save" class="icon-btn py-1.5 gap-2 ui-btn">Salvar</button>
           <button id="btn-sys-load" class="icon-btn py-1.5 gap-2 ui-btn">Carregar</button>
         </div>
+        <button id="btn-sys-bug" class="icon-btn py-1.5 gap-2 ui-btn">🐞 Reportar bug</button>
         <button id="btn-sys-quit" class="icon-btn py-1.5 gap-2 text-rose-300 border-rose-500/50 ui-btn">Sair</button>
         <button id="btn-sys-resume" class="icon-btn py-1.5 gap-2 border-amber-400 text-amber-300 ui-btn">
           Voltar ao Jogo
@@ -3192,6 +3243,8 @@
       } else if (state.isAutoAdvance && state.anyAllyDied) {
         showBanner('Avanço Automático pausado: um aliado caiu no capítulo!');
       }
+      // 1º chefe vencido no Normal (depois do tutorial): pede a avaliação uma vez por aparelho
+      if ((state.cycle || 0) === 0 && !state.arenaMode && !state.isRepeat && !(typeof ROBOT !== 'undefined' && ROBOT.on)) FEEDBACK.askOnBoss();
       refreshAllUI();
     }
 
@@ -10127,14 +10180,18 @@
       });
       sysShowSaves(true);
     };
-    document.getElementById('btn-sys-quit').onclick = () => {
+    document.getElementById('btn-sys-bug').onclick = () => FEEDBACK.open('bug', { trigger: 'jogo' });
+    document.getElementById('menu-btn-bug').onclick = () => FEEDBACK.open('bug', { trigger: 'menu' });
+    // Sair: antes pede a avaliação (só se o jogador ainda não avaliou e uma vez por sessão)
+    document.getElementById('btn-sys-quit').onclick = () => FEEDBACK.askOnQuit(quitToMainMenu);
+    function quitToMainMenu() {
       document.getElementById('modal-system-menu').classList.add('hidden');
       state.arenaMode = null; // sair no meio da arena: luta abandonada
       document.getElementById('hud-root').classList.remove('arena-hud');
       state.inMainMenu = true;
       refreshMainMenuState();
       document.getElementById('main-menu').classList.remove('hidden');
-    };
+    }
 
     // Botões do Menu Inicial
     document.getElementById('menu-btn-start').onclick = () => {
@@ -10156,12 +10213,13 @@
       document.getElementById('menu-settings').classList.add('hidden');
       document.getElementById('menu-buttons').classList.remove('hidden');
     };
-    document.getElementById('menu-btn-exit').onclick = () => {
+    document.getElementById('menu-btn-exit').onclick = () => FEEDBACK.askOnQuit(exitGame);
+    function exitGame() {
       window.close();
       const note = document.getElementById('menu-note');
       note.textContent = 'Obrigado por jogar Healer Hero! Você pode fechar esta aba.';
       note.classList.remove('hidden');
-    };
+    }
 
     // Vitória & Derrota
     document.getElementById('btn-vic-next').onclick = () => startStage((STAGES_DB[state.stageId] || STAGES_DB['1-1']).next);
@@ -11502,6 +11560,8 @@
     // =========================================================================
     const PATCH_NOTES = [
       { v: 'Demo 1.0.2', d: '02/12/2026', items: [
+        ['new', 'Avalie o jogo com estrelas e deixe sugestões ou comentários', 'Rate the game with stars and leave suggestions or comments'],
+        ['new', 'Botão para reportar bugs no menu inicial e no menu do jogo', 'Bug report button on the main menu and in the game menu'],
         ['chg', 'Android: um toque abre o jogo em tela cheia já na horizontal (sem precisar girar o celular)', 'Android: one tap opens the game in fullscreen, already in landscape (no need to rotate your phone)'],
         ['fix', 'A barra de vida do Mago mercenário fica na mesma altura dos outros personagens', 'The Mage mercenary\'s health bar is now at the same height as the other characters'],
         ['fix', 'A recarga da ultimate dos mercenários continua durante a caminhada até a próxima onda', 'Mercenary ultimates keep recharging while walking to the next wave'],
@@ -11601,6 +11661,115 @@
     })();
 
     // =========================================================================
+    // AVALIAÇÃO / SUGESTÃO / REPORTAR BUG — janela #modal-feedback, envia para POST /api/feedback no Worker
+    // (text/plain, sem preflight). Cada envio tem um id (fid): fica numa fila no navegador (hh_fb_queue) até o
+    // servidor confirmar, então nada se perde sem internet e o servidor ignora repetidos (INSERT OR IGNORE).
+    // Avaliação pedida: 1º chefe vencido no Normal (uma vez por aparelho, hh_fb_boss) e ao clicar em Sair
+    // (uma vez por sessão, só se ainda não avaliou: hh_fb_rated). Bug: botão no menu inicial e no menu do jogo.
+    // =========================================================================
+    const FEEDBACK = (() => {
+      const Q_KEY = 'hh_fb_queue', RATED_KEY = 'hh_fb_rated', BOSS_KEY = 'hh_fb_boss';
+      const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+      // últimos erros de JavaScript (vão junto no relatório de bug)
+      const errs = [];
+      window.addEventListener('error', e => { if (errs.length < 8) errs.push((String(e.message || '') + ' @' + (e.lineno || 0)).slice(0, 220)); });
+      window.addEventListener('unhandledrejection', e => { if (errs.length < 8) errs.push(('promise: ' + String(e.reason && e.reason.message || e.reason)).slice(0, 220)); });
+      const $ = id => document.getElementById(id);
+      const F = { mode: 'rate', stars: 0, cat: 'sugestao', trigger: '', after: null, asked: false, busy: false };
+
+      function ctx() {
+        let h = null; try { h = partySlots.find(a => a && a.isHealer); } catch (e) { }
+        let st = {}; try {
+          const cfg = STAGES_DB[state.stageId] || { act: 1 };
+          st = { lvl: h ? h.level : 0, stage: state.stageId, act: displayAct(cfg), cyc: state.cycle || 0, stance: state.stance || '', tut: state.tutorialCompleted ? 1 : 0,
+            menu: state.inMainMenu ? 1 : 0, arena: state.arenaMode ? 1 : 0, playTime: Math.round(state.playTime || 0) };
+        } catch (e) { }
+        return {
+          ver: typeof GAME_VERSION === 'string' ? GAME_VERSION.slice(0, 40) : '', host: TELEM.host, lang: LANG, mob: TELEM.mob, vid: TELEM.vid,
+          ua: navigator.userAgent.slice(0, 250), scr: innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1), st,
+        };
+      }
+      const readQ = () => { try { return JSON.parse(ls(Q_KEY) || '[]') || []; } catch (e) { return []; } };
+      const writeQ = q => ls(Q_KEY, JSON.stringify(q.slice(-20)));
+      async function flush() {
+        const q = readQ(); if (!q.length) return true;
+        const left = [];
+        for (const it of q) {
+          try {
+            const r = await fetch(ARENA_NET.api + '/api/feedback', { method: 'POST', body: JSON.stringify(it), headers: { 'content-type': 'text/plain' } });
+            if (!r.ok) left.push(it);
+          } catch (e) { left.push(it); }
+        }
+        writeQ(left.concat(readQ().filter(x => !q.some(y => y.fid === x.fid)))); // mantém o que entrou durante o envio
+        return left.length === 0;
+      }
+      setTimeout(flush, 6000); // reenvia o que ficou pendente de outra sessão
+
+      function paint() {
+        const bug = F.mode === 'bug';
+        $('fb-title').textContent = bug ? 'Reportar bug' : 'Avalie o jogo';
+        $('fb-sub').textContent = bug
+          ? 'Conte o que aconteceu e o que você estava fazendo. A versão do jogo, a fase e o aparelho vão junto automaticamente.'
+          : (F.trigger === 'boss' ? 'Você venceu o primeiro chefe! O que está achando do Healer Hero?' : 'Antes de sair: o que está achando do Healer Hero?');
+        $('fb-stars').style.display = bug ? 'none' : '';
+        $('fb-cats').style.display = bug ? 'none' : '';
+        $('fb-text').placeholder = bug ? 'O que aconteceu? (obrigatório)' : 'Sugestão ou comentário (opcional)';
+        $('fb-skip').textContent = F.trigger === 'quit' ? 'Sair sem avaliar' : bug ? 'Cancelar' : 'Agora não';
+        [...$('fb-stars').children].forEach(b => b.classList.toggle('on', +b.dataset.v <= F.stars));
+        [...$('fb-cats').children].forEach(b => b.classList.toggle('on', b.dataset.c === F.cat));
+      }
+      function msg(t, cls) { const m = $('fb-msg'); m.textContent = t || ''; m.className = 'ui-tiny ' + (cls || 'text-slate-400'); }
+      function open(mode, o = {}) {
+        Object.assign(F, { mode, stars: 0, cat: 'sugestao', trigger: o.trigger || '', after: o.after || null, busy: false });
+        $('fb-text').value = ''; msg(''); paint();
+        $('fb-send').disabled = false;
+        $('modal-feedback').classList.remove('hidden');
+      }
+      function close() {
+        $('modal-feedback').classList.add('hidden');
+        const fn = F.after; F.after = null;
+        if (fn) fn();
+      }
+      async function send() {
+        if (F.busy) return;
+        const text = $('fb-text').value.trim().slice(0, 1000);
+        if (F.mode === 'bug' && text.length < 5) { msg('Descreva o problema em poucas palavras.', 'err'); return; }
+        if (F.mode === 'rate' && !F.stars && !text) { msg('Escolha as estrelas ou escreva algo.', 'err'); return; }
+        F.busy = true; $('fb-send').disabled = true;
+        const item = Object.assign({ fid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), t: Date.now(),
+          kind: F.mode, stars: F.mode === 'rate' ? F.stars : 0, cat: F.mode === 'rate' ? F.cat : 'bug', text, trigger: F.trigger }, ctx());
+        if (F.mode === 'bug') item.errs = errs.slice();
+        writeQ(readQ().concat([item]));
+        if (F.mode === 'rate' && F.stars) ls(RATED_KEY, '1');
+        if (F.mode === 'rate') ls(BOSS_KEY, '1');
+        const ok = await flush();
+        msg(ok ? 'Obrigado! Recebemos sua mensagem.' : 'Obrigado! Sem conexão agora: enviaremos depois.', 'ok');
+        setTimeout(close, 1100);
+      }
+      // pede avaliação ao sair; depois (enviando ou pulando) segue com a saída
+      function askOnQuit(fn) {
+        if (F.asked || ls(RATED_KEY)) { fn(); return; }
+        F.asked = true;
+        open('rate', { trigger: 'quit', after: fn });
+      }
+      function askOnBoss() {
+        if (ls(BOSS_KEY) || ls(RATED_KEY)) return;
+        ls(BOSS_KEY, '1'); F.asked = true;
+        state.autoModalTimer = 0; // segura o avanço automático até o jogador responder
+        open('rate', { trigger: 'boss' });
+      }
+
+      $('fb-stars').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.stars = +b.dataset.v; msg(''); paint(); });
+      $('fb-cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.cat = b.dataset.c; paint(); });
+      $('fb-send').onclick = send;
+      $('fb-skip').onclick = close;
+      $('fb-close').onclick = close;
+      // teclas do jogo não disparam enquanto escreve
+      $('fb-text').addEventListener('keydown', e => e.stopPropagation());
+      return { open, askOnQuit, askOnBoss, flush };
+    })();
+
+    // =========================================================================
     // IDIOMA (PT-BR / EN) — o jogo é escrito em português; em inglês, uma camada de tradução troca os textos
     // na tela: HTML (texto e dicas data-tip/title), textos desenhados no canvas (fillText/strokeText) e
     // confirm/prompt/alert. Dicionário de TRECHOS (não frases inteiras): frases montadas no código
@@ -11616,6 +11785,15 @@
       'deste aparelho pelo da nuvem (mais novo)?': 'on this device with the cloud one (newer)?', 'Trocar o': 'Replace the',
       'Obrigado por jogar Healer Hero! Você pode fechar esta aba': 'Thanks for playing Healer Hero! You can close this tab',
       'Healer Hero é jogado na horizontal': 'Healer Hero is played in landscape', 'GIRE O CELULAR': 'ROTATE YOUR PHONE',
+      // ---- avaliação / reportar bug (FEEDBACK)
+      'Avalie o jogo': 'Rate the game', 'Reportar bug': 'Report a bug', 'Sair sem avaliar': 'Quit without rating', 'Agora não': 'Not now',
+      'Enviar': 'Send', 'Sugestão': 'Suggestion', 'Comentário': 'Comment',
+      'Você venceu o primeiro chefe! O que está achando do Healer Hero?': 'You beat the first boss! What do you think of Healer Hero so far?',
+      'Antes de sair: o que está achando do Healer Hero?': 'Before you go: what do you think of Healer Hero?',
+      'Conte o que aconteceu e o que você estava fazendo. A versão do jogo, a fase e o aparelho vão junto automaticamente.': 'Tell us what happened and what you were doing. The game version, stage and device are sent automatically.',
+      'O que aconteceu? (obrigatório)': 'What happened? (required)', 'Sugestão ou comentário (opcional)': 'Suggestion or comment (optional)',
+      'Descreva o problema em poucas palavras.': 'Describe the problem in a few words.', 'Escolha as estrelas ou escreva algo.': 'Pick the stars or write something.',
+      'Obrigado! Recebemos sua mensagem.': 'Thank you! We got your message.', 'Obrigado! Sem conexão agora: enviaremos depois.': 'Thank you! No connection right now: we will send it later.',
       'TOQUE PARA JOGAR': 'TAP TO PLAY', 'O jogo abre em tela cheia na horizontal': 'The game opens in fullscreen, in landscape',
       'Healer Hero — A luz que cura, a luz que purifica': 'Healer Hero — The light that heals, the light that purifies',
       'Carregando…': 'Loading…', 'Carregando': 'Loading', 'Carregando ranking…': 'Loading ranking…',
