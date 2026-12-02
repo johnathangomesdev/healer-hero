@@ -560,6 +560,18 @@
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.85);
       display: none;
     }
+    /* item da bolsa: dois quadros lado a lado (na bolsa | equipado) */
+    #hud-tooltip.pair { max-width: 470px; gap: 8px; align-items: stretch; }
+    #hud-tooltip .tip-col { width: 215px; }
+    #hud-tooltip .tip-col.eq { border-left: 1px solid rgba(234, 179, 8, 0.45); padding-left: 8px; }
+    #hud-tooltip .tip-hdr { font-size: 9px; letter-spacing: .12em; color: #fcd34d; margin-bottom: 2px; font-weight: 800; }
+    #hud-tooltip .tip-col.eq .tip-hdr { color: #6ee7b7; }
+    /* selos do item: nível (embaixo à esquerda) e refino (em cima à direita) */
+    .item-badge { position: absolute; pointer-events: none; font-family: 'Titan One', 'Arial Black', sans-serif; font-size: 9px; line-height: 1;
+      padding: 1px 2px; border-radius: 3px; background: rgba(2, 6, 23, 0.78); text-shadow: 0 1px 0 #000; }
+    .item-badge.lvl { left: 1px; bottom: 1px; color: #7dd3fc; }
+    .item-badge.lvl.bad { color: #fb7185; }
+    .item-badge.plus { right: 1px; top: 1px; color: #fcd34d; }
 
     ::-webkit-scrollbar {
       width: 4px;
@@ -7192,11 +7204,18 @@
       const target = !tipSuppressed && e.target.closest && e.target.closest('[data-tip]');
       if (target && target.dataset.tip) {
         clearTimeout(tipHideTimer);
+        const pair = target.dataset.tipCmp != null; // item da bolsa: mostra o equipado ao lado para comparar
+        if (tipTarget !== target || tooltipEl.style.display === 'none') {
+          tooltipEl.innerHTML = pair
+            ? `<div class="tip-col"><div class="tip-hdr">NA BOLSA</div>${target.dataset.tip}</div><div class="tip-col eq"><div class="tip-hdr">EQUIPADO</div>${target.dataset.tipCmp}</div>`
+            : target.dataset.tip;
+          tooltipEl.classList.toggle('pair', pair);
+        }
         tipTarget = target;
-        tooltipEl.innerHTML = target.dataset.tip;
-        tooltipEl.style.display = 'block';
-        tooltipEl.style.left = Math.max(4, Math.min(window.innerWidth - 240, e.clientX + 12)) + 'px';
-        tooltipEl.style.top = Math.max(8, e.clientY - 52) + 'px';
+        tooltipEl.style.display = pair ? 'flex' : 'block';
+        const tw = tooltipEl.offsetWidth || 240, th = tooltipEl.offsetHeight || 60;
+        tooltipEl.style.left = Math.max(4, Math.min(window.innerWidth - tw - 6, e.clientX + 12)) + 'px';
+        tooltipEl.style.top = Math.max(8, Math.min(window.innerHeight - th - 6, e.clientY - 52)) + 'px';
       } else {
         hideTip();
       }
@@ -8802,6 +8821,29 @@
       const t = itemTier(it);
       return `<b style="color:${t.color}">${it.name}</b> <span style="color:${t.color}">· ${t.label}</span> · ${SLOT_LABEL[it.slot]}` + (it.lvl ? ` · <span class="text-sky-300">Nv. ${it.lvl}</span>` : '');
     }
+    // selos no ícone: nível (embaixo, à esquerda; vermelho se o personagem não alcança) e refino +N (em cima, à direita)
+    function itemBadgesHtml(it, lvlOk = true, small = false) {
+      const fs = small ? 'font-size:7px;' : '';
+      return `<span class="item-badge lvl ${lvlOk ? '' : 'bad'}" style="${fs}">${it.lvl || 1}</span>`
+        + (it.plus ? `<span class="item-badge plus" style="${fs}">+${it.plus}</span>` : '');
+    }
+    // item equipado no mesmo slot (para comparar no tooltip da bolsa); arma de 2 mãos conta para a Mão E.
+    function equippedForCompare(sIdx, slot) {
+      const eq = state.equippedSlots[sIdx] || {};
+      let uid = eq[slot];
+      if (!uid && slot === 'LEFT_HAND' && isTwoHanded(eq.RIGHT_HAND)) uid = eq.RIGHT_HAND;
+      const inst = uid ? invGet(uid) : null;
+      return inst && ITEMS_DB[inst.id] ? instView(inst) : null;
+    }
+    // diferença de atributos do item da bolsa em relação ao equipado
+    function bonusDiffTip(b, e) {
+      const keys = ['vit', 'pow', 'def'].concat((b.res || (e && e.res)) ? ['res'] : []);
+      return keys.map(k => {
+        const d = (b[k] || 0) - ((e && e[k]) || 0);
+        const c = d > 0 ? 'text-emerald-300' : d < 0 ? 'text-rose-400' : 'text-slate-400';
+        return `<span class="${c}">${k.toUpperCase()} ${d > 0 ? '▲' + d : d < 0 ? '▼' + (-d) : '='}</span>`;
+      }).join(' ');
+    }
 
     function renderDrawer3Inventory() {
       if (!partySlots[state.selectedSlot]) state.selectedSlot = 2;
@@ -8853,8 +8895,11 @@
         if (it) {
           cell.style.cssText = tierFrameStyle(it);
           cell.draggable = true;
-          cell.dataset.tip = `${itemTipTitle(it)}<br>${bonusTip(it.bonuses)}<br><span class="text-amber-300">${compat ? 'Clique 2x ou arraste até o slot do personagem para equipar' : (!classOk ? 'Classe incompatível' : `Requer nível ${it.lvl} (personagem nv. ${partySlots[sIdx].level})`)}</span><br><span class="text-rose-300">Arraste para fora da janela para destruir</span>`;
-          cell.innerHTML = itemIconHtml(it, 'w-[80%] h-[80%]') + (it.lvl > 1 ? `<span class="absolute bottom-0 left-0.5 ui-tiny ${lvlOk ? 'text-sky-300' : 'text-rose-400'} pointer-events-none">${it.lvl}</span>` : '');
+          // comparação: o tooltip mostra ao lado o item equipado no mesmo slot do personagem selecionado
+          const eqCmp = equippedForCompare(sIdx, it.slot);
+          cell.dataset.tipCmp = eqCmp ? `${itemTipTitle(eqCmp)}<br>${bonusTip(eqCmp.bonuses)}` : '<span class="text-slate-400">Nada equipado neste slot</span>';
+          cell.dataset.tip = `${itemTipTitle(it)}<br>${bonusTip(it.bonuses)}<br><span class="text-slate-300">vs. equipado:</span> ${bonusDiffTip(it.bonuses, eqCmp && eqCmp.bonuses)}<br><span class="text-amber-300">${compat ? 'Clique 2x ou arraste até o slot do personagem para equipar' : (!classOk ? 'Classe incompatível' : `Requer nível ${it.lvl} (personagem nv. ${partySlots[sIdx].level})`)}</span><br><span class="text-rose-300">Arraste para fora da janela para destruir</span>`;
+          cell.innerHTML = itemIconHtml(it, 'w-[80%] h-[80%]') + itemBadgesHtml(it, lvlOk);
           cell.ondragstart = e => { e.dataTransfer.setData('text/plain', 'bag:' + inst.uid); e.dataTransfer.effectAllowed = 'move'; };
           cell.ondragend = e => askDestroyIfOutside(e, inst);
           // clique/toque duplo = equipa no personagem selecionado (troca com o que estiver no slot)
@@ -8938,7 +8983,7 @@
           ? `${itemTipTitle(eqIt)}<br>${bonusTip(eqIt.bonuses)}<br>Arraste de volta para a bolsa para desequipar.`
           : `<b>Slot ${sd.label}</b><br>Arraste um item compatível aqui.`;
         box.innerHTML = eqIt
-          ? itemIconHtml(eqIt, 'w-[85%] h-[85%]')
+          ? itemIconHtml(eqIt, 'w-[85%] h-[85%]') + itemBadgesHtml(eqIt, true, true)
           : `<span class="text-slate-500">${sd.label.slice(0, 3)}</span>`;
         if (eqIt) {
           box.draggable = true;
@@ -11560,6 +11605,7 @@
     // =========================================================================
     const PATCH_NOTES = [
       { v: 'Demo 1.0.2', d: '02/12/2026', items: [
+        ['new', 'Bolsa: nível e refino aparecem nos itens; ao passar o mouse num item, o equipado aparece ao lado para comparar', 'Bag: item level and refine shown on items; hovering an item shows the equipped one next to it for comparison'],
         ['new', 'Avalie o jogo com estrelas e deixe sugestões ou comentários', 'Rate the game with stars and leave suggestions or comments'],
         ['new', 'Botão para reportar bugs no menu inicial e no menu do jogo', 'Bug report button on the main menu and in the game menu'],
         ['chg', 'Android: um toque abre o jogo em tela cheia já na horizontal (sem precisar girar o celular)', 'Android: one tap opens the game in fullscreen, already in landscape (no need to rotate your phone)'],
@@ -11785,6 +11831,8 @@
       'deste aparelho pelo da nuvem (mais novo)?': 'on this device with the cloud one (newer)?', 'Trocar o': 'Replace the',
       'Obrigado por jogar Healer Hero! Você pode fechar esta aba': 'Thanks for playing Healer Hero! You can close this tab',
       'Healer Hero é jogado na horizontal': 'Healer Hero is played in landscape', 'GIRE O CELULAR': 'ROTATE YOUR PHONE',
+      // ---- comparação na bolsa
+      'NA BOLSA': 'IN BAG', 'EQUIPADO': 'EQUIPPED', 'Nada equipado neste slot': 'Nothing equipped in this slot', 'vs. equipado:': 'vs. equipped:',
       // ---- avaliação / reportar bug (FEEDBACK)
       'Avalie o jogo': 'Rate the game', 'Reportar bug': 'Report a bug', 'Sair sem avaliar': 'Quit without rating', 'Agora não': 'Not now',
       'Enviar': 'Send', 'Sugestão': 'Suggestion', 'Comentário': 'Comment',
