@@ -606,6 +606,29 @@
     <div class="rot-title">GIRE O CELULAR</div>
     <div class="rot-sub">Healer Hero é jogado na horizontal</div>
   </div>
+  <script>
+    // Android (Chrome etc.): um toque no aviso abre o jogo em tela cheia já travado na horizontal.
+    // O iOS não permite travar a rotação em sites → lá continua o aviso "gire o celular".
+    (function () {
+      const ov = document.getElementById('rotate-overlay');
+      const de = document.documentElement;
+      const canLock = !!(screen.orientation && screen.orientation.lock) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
+      if (!canLock) return;
+      const t = ov.querySelector('.rot-title'), s = ov.querySelector('.rot-sub');
+      t.textContent = 'TOQUE PARA JOGAR';
+      s.textContent = 'O jogo abre em tela cheia na horizontal';
+      ov.style.cursor = 'pointer';
+      const fail = () => { t.textContent = 'GIRE O CELULAR'; s.textContent = 'Healer Hero é jogado na horizontal'; };
+      ov.addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            await (de.requestFullscreen ? de.requestFullscreen({ navigationUI: 'hide' }) : de.webkitRequestFullscreen());
+          }
+          await screen.orientation.lock('landscape');
+        } catch (e) { fail(); }
+      });
+    })();
+  </script>
   <div id="hud-tooltip"></div>
   <div id="guide-ring"></div>
   <div id="guide-box">
@@ -11479,6 +11502,7 @@
     // =========================================================================
     const PATCH_NOTES = [
       { v: 'Demo 1.0.2', d: '02/12/2026', items: [
+        ['chg', 'Android: um toque abre o jogo em tela cheia já na horizontal (sem precisar girar o celular)', 'Android: one tap opens the game in fullscreen, already in landscape (no need to rotate your phone)'],
         ['fix', 'A barra de vida do Mago mercenário fica na mesma altura dos outros personagens', 'The Mage mercenary\'s health bar is now at the same height as the other characters'],
         ['fix', 'A recarga da ultimate dos mercenários continua durante a caminhada até a próxima onda', 'Mercenary ultimates keep recharging while walking to the next wave'],
       ] },
@@ -11592,6 +11616,7 @@
       'deste aparelho pelo da nuvem (mais novo)?': 'on this device with the cloud one (newer)?', 'Trocar o': 'Replace the',
       'Obrigado por jogar Healer Hero! Você pode fechar esta aba': 'Thanks for playing Healer Hero! You can close this tab',
       'Healer Hero é jogado na horizontal': 'Healer Hero is played in landscape', 'GIRE O CELULAR': 'ROTATE YOUR PHONE',
+      'TOQUE PARA JOGAR': 'TAP TO PLAY', 'O jogo abre em tela cheia na horizontal': 'The game opens in fullscreen, in landscape',
       'Healer Hero — A luz que cura, a luz que purifica': 'Healer Hero — The light that heals, the light that purifies',
       'Carregando…': 'Loading…', 'Carregando': 'Loading', 'Carregando ranking…': 'Loading ranking…',
       'ordem: dificuldade, ato e fase mais longe, depois o nível': 'order: furthest difficulty, act and stage, then level', 'jogadores': 'players',
