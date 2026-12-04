@@ -592,7 +592,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0.2 · 02/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.3 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -2317,7 +2317,8 @@
       isAutoSkill: true,
       isRepeat: false,
       isAutoAdvance: false,
-      screenShakeEnabled: true,
+      // salvo no navegador (hh_shake): antes voltava a ON a cada recarga (ex.: ao trocar o idioma)
+      screenShakeEnabled: (() => { try { return localStorage.getItem('hh_shake') !== '0'; } catch (e) { return true; } })(),
       stance: 'SAINT',
       isPathLocked: false,
       hasInitialDecision: false,
@@ -9819,7 +9820,11 @@
       const el = document.getElementById(id);
       if (el) el.onclick = () => { MUSIC.setOn(!MUSIC.on); sfx.unlock(); syncSettingsUI(); };
     }
-    function toggleShakeCfg() { state.screenShakeEnabled = !state.screenShakeEnabled; syncSettingsUI(); }
+    function toggleShakeCfg() {
+      state.screenShakeEnabled = !state.screenShakeEnabled;
+      try { localStorage.setItem('hh_shake', state.screenShakeEnabled ? '1' : '0'); } catch (e) { }
+      syncSettingsUI();
+    }
 
     function loadTutorialMeta() {
       try {
@@ -11619,6 +11624,9 @@
     // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
     // =========================================================================
     const PATCH_NOTES = [
+      { v: 'Demo 1.0.3', d: '04/12/2026', items: [
+        ['fix', 'A opção Tremor de Impacto fica salva: não volta mais a ligar ao trocar o idioma ou reabrir o jogo', 'The Screen Shake option is now saved: it no longer turns back on after switching language or reopening the game'],
+      ] },
       { v: 'Demo 1.0.2', d: '02/12/2026', items: [
         ['new', 'Bolsa: nível e refino aparecem nos itens; ao passar o mouse num item, o equipado aparece ao lado para comparar', 'Bag: item level and refine shown on items; hovering an item shows the equipped one next to it for comparison'],
         ['new', 'Avalie o jogo com estrelas e deixe sugestões ou comentários', 'Rate the game with stars and leave suggestions or comments'],
