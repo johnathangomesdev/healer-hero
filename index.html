@@ -572,6 +572,8 @@
     .item-badge.lvl { left: 1px; bottom: 1px; color: #7dd3fc; }
     .item-badge.lvl.bad { color: #fb7185; }
     .item-badge.plus { right: 1px; top: 1px; color: #fcd34d; }
+    /* números do resumo da luta: o "0" da Titan One em tamanho pequeno parece um ponto */
+    #fight-body b { font-family: 'Inter', sans-serif; font-weight: 800; }
 
     ::-webkit-scrollbar {
       width: 4px;
@@ -592,7 +594,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0.3 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.4 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -1128,22 +1130,15 @@
     <!-- MODAL: DECISÃO IRREVERSÍVEL DO HERÓI (PÓS-1-5 LOBO ALFA)            -->
     <!-- =================================================================== -->
     <div id="modal-path-choice" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-30 p-4">
-      <div class="glass-drawer rounded-2xl p-4 max-w-md w-full text-center border-2 border-amber-400">
+      <div class="glass-drawer rounded-2xl p-3 max-w-[600px] w-full text-center border-2 border-amber-400 max-h-full overflow-y-auto">
         <div class="ui-h1 text-amber-300">ESCOLHA SUA VOCAÇÃO DEFINITIVA</div>
-        <div class="ui-body text-slate-300 mt-1 mb-3">O Lobo Alfa tombou! Defina seu caminho irreversível e contrate seu primeiro Mercenário Lv.1:</div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <button data-lock-path="SAINT" class="icon-btn p-2.5 flex-col gap-1 border-amber-400/80 ui-btn" data-tip="<b>O Santo</b><br>Cura aliados feridos e acelera o grupo.">
-            <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M5 9h14"/></svg>
-            <span class="ui-h2 text-amber-300">SANTO</span>
-          </button>
-          <button data-lock-path="EXORCIST" class="icon-btn p-2.5 flex-col gap-1 border-cyan-400/80 ui-btn" data-tip="<b>O Exorcista</b><br>Mago purificador com explosões arcanas em área.">
-            <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
-            <span class="ui-h2 text-cyan-300">EXORCISTA</span>
-          </button>
-          <button data-lock-path="MONK" class="icon-btn p-2.5 flex-col gap-1 border-orange-400/80 ui-btn" data-tip="<b>O Monge</b><br>Combate corpo-a-corpo com regeneração e vigor.">
-            <svg class="w-6 h-6 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
-            <span class="ui-h2 text-orange-300">MONGE</span>
-          </button>
+        <div class="ui-tiny text-slate-300 mb-1.5">O Lobo Alfa tombou! Toque numa vocação para ver as habilidades. A escolha não pode ser desfeita.</div>
+        <!-- cards montados por renderPathChoice() a partir de VOCATION_INFO + SKILLS_DB -->
+        <div id="path-cards" class="grid grid-cols-3 gap-2"></div>
+        <div id="path-detail" class="mt-1.5 rounded-xl border border-slate-600/60 bg-slate-950/50 p-1.5 text-left"></div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <span id="path-good" class="ui-tiny text-emerald-300 text-left"></span>
+          <button id="path-confirm" class="icon-btn ui-btn px-4 py-1 shrink-0 border-emerald-400 text-emerald-200" disabled>Escolha uma vocação</button>
         </div>
       </div>
     </div>
@@ -1233,6 +1228,7 @@
           <button id="btn-vic-repeat" class="icon-btn px-3 py-1.5 ui-btn">Repetir Ato</button>
           <button id="btn-vic-rank" class="hidden icon-btn px-3 py-1.5 ui-btn border-amber-400 text-amber-300">🏆 Ranking</button>
         </div>
+        <button class="btn-fight-sum icon-btn px-3 py-1 mt-2 ui-btn border-sky-400/70 text-sky-200">📊 Detalhes da luta</button>
       </div>
     </div>
 
@@ -1244,6 +1240,18 @@
           <button id="btn-def-retry" class="icon-btn px-3 py-1.5 border-rose-400 text-rose-200 ui-btn">Tentar Fase</button>
           <button id="btn-def-act" class="icon-btn px-3 py-1.5 ui-btn">Início do Ato</button>
         </div>
+        <button class="btn-fight-sum icon-btn px-3 py-1 mt-2 ui-btn border-sky-400/70 text-sky-200">📊 Detalhes da luta</button>
+      </div>
+    </div>
+    <!-- MODAL: RESUMO DA LUTA (dano por origem, cura, dano recebido/bloqueado, peso do equipamento) -->
+    <div id="modal-fight" class="hidden absolute inset-0 bg-slate-950/75 flex items-center justify-center z-40 p-3">
+      <div class="glass-drawer rounded-2xl p-3 w-full max-w-[560px] border-2 border-sky-400/80 flex flex-col max-h-full">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="ui-h1 text-sky-300">DETALHES DA LUTA</span>
+          <button id="fight-close" class="icon-btn w-7 h-7 ui-btn" aria-label="Fechar">✕</button>
+        </div>
+        <div id="fight-sub" class="ui-tiny text-slate-400 mb-1"></div>
+        <div id="fight-body" class="overflow-y-auto pr-1 flex flex-col gap-2"></div>
       </div>
     </div>
     <!-- MODAL: CONFIRMAÇÃO (destruir item etc.) -->
@@ -2379,6 +2387,29 @@
     let activeEnemies = [];
     // personagens humanos (pai, irmã infectada, rivais da arena) que saíram do time/inimigos mas ainda tombam
     // como heróis e mercenários (cai de lado e some), em vez de explodir como monstro
+    // ---- RESUMO DA LUTA: quanto cada personagem do jogador causou, curou e recebeu, por origem ----
+    // Soma o ato inteiro (zera na fase X-1, depois de uma derrota e no início de cada luta da arena).
+    // Registrado em receiveDamage/receiveHeal (src: atk | pas | act | ult). Janela: #modal-fight (openFightSummary).
+    let FIGHT = { rows: new Map() };
+    function fightReset() { FIGHT = { rows: new Map() }; }
+    function fightRow(ent) {
+      let r = FIGHT.rows.get(ent);
+      if (!r) { r = { ent, dmg: { atk: 0, pas: 0, act: 0, ult: 0 }, crit: 0, heal: { atk: 0, pas: 0, act: 0, ult: 0 }, taken: 0, blocked: 0, kills: 0 }; FIGHT.rows.set(ent, r); }
+      return r;
+    }
+    function fightHit(att, vic, dmg, crit, blocked, src) {
+      if (att && att.faction === 'ALLY' && vic.faction !== 'ALLY') {
+        const r = fightRow(att);
+        r.dmg[src in r.dmg ? src : 'atk'] += dmg;
+        if (crit) r.crit += dmg;
+        if (vic.hp <= 0) r.kills++;
+      }
+      if (vic.faction === 'ALLY') { const r = fightRow(vic); r.taken += dmg; r.blocked += blocked; }
+    }
+    function fightHeal(by, who, amt, src) {
+      if (!amt || !by || by.faction !== 'ALLY' || who.faction !== 'ALLY') return;
+      const r = fightRow(by); r.heal[src in r.heal ? src : 'pas'] += amt;
+    }
     let fallenBodies = [];
     function fallBody(ent) {
       ent.isDead = true; ent.anim = null; ent.hp = 0;
@@ -2723,7 +2754,8 @@
       }
 
       // isHoly = dano MÁGICO (sagrado/arcano): reduzido pela Resistência mágica; senão é FÍSICO: reduzido pela Defesa
-      receiveDamage(raw, attacker, isHoly = false, forceCrit = false) {
+      // src = origem para o resumo da luta: 'atk' ataque normal, 'pas' passiva, 'act' skill ativa, 'ult' ultimate
+      receiveDamage(raw, attacker, isHoly = false, forceCrit = false, src = 'atk') {
         if (this.isDead) return 0;
         const isCrit = forceCrit || Math.random() < BAL.critChance;
         let dmg = raw * (isCrit ? BAL.critMult : 1.0);
@@ -2734,7 +2766,9 @@
         const arenaK = AM ? BAL.arena.dmgMult * (1 + Math.max(0, (AM.ft || 0) - BAL.arena.suddenAt) * BAL.arena.suddenRate) : 1; // + morte súbita
         const finalDmg = Math.max(2, Math.round((dmg - mit) * arenaK));
 
+        const hpBefore = this.hp;
         this.hp = Math.max(0, this.hp - finalDmg);
+        fightHit(attacker, this, Math.min(hpBefore, finalDmg), isCrit, Math.max(0, Math.round(dmg * arenaK) - finalDmg), src);
         this.hurtFlash = 1.0;
         if (this.faction === 'UNDEAD' && !this.arena) this.hitReact = isCrit ? 1.0 : 0.8; // animação de take hit dos monstros
         this.hitstopTimer = 0.04;
@@ -2773,12 +2807,14 @@
         return finalDmg;
       }
 
-      receiveHeal(amount, speedBuff = 0) {
+      // by/src: quem curou e a origem (resumo da luta)
+      receiveHeal(amount, speedBuff = 0, by = null, src = 'pas') {
         if (this.isDead) return 0;
         const missing = this.maxHp - this.hp;
         if (missing <= 0.5) return 0;
         const healed = Math.min(missing, Math.round(amount));
         this.hp = Math.min(this.maxHp, this.hp + healed);
+        fightHeal(by, this, healed, src);
         if (speedBuff > 0) { this.buffSpd = speedBuff; this.buffTimer = 4.5; }
         sfx.play('HEAL');
         // efeito de cura: mesmo estilo do Level Up, menor, verde e com cruzes subindo
@@ -2884,6 +2920,8 @@
         state.chapterEarned = { gold: 1, dpe: 0, exp: 0 };
         state.anyAllyDied = false;
       }
+      if (stageId.endsWith('-1') || wasDefeated) fightReset(); // resumo da luta: o ato atual (ou a nova tentativa)
+      document.getElementById('modal-fight').classList.add('hidden');
 
       document.getElementById('modal-victory').classList.add('hidden');
       document.getElementById('modal-defeat').classList.add('hidden');
@@ -3120,7 +3158,7 @@
           const aoeDmg = h.getPow() * mult;
           shockwaveRings.push({ x: entity.x, y: entity.y - 14, color: '#a855f7', maxR: 65, ttl: 0.35, maxTtl: 0.35 });
           for (const other of [...activeEnemies]) {
-            if (!other.isDead && Math.abs(other.x - entity.x) <= 105) other.receiveDamage(aoeDmg, h, true);
+            if (!other.isDead && Math.abs(other.x - entity.x) <= 105) other.receiveDamage(aoeDmg, h, true, false, 'pas');
           }
         }
 
@@ -3232,7 +3270,7 @@
           state.selectedSlot = 2;
           if (state.gold < 95) state.gold = 115;
           if (partySlots[2]) partySlots[2].homeX = slotHomeX(2);
-          document.getElementById('modal-path-choice').classList.remove('hidden');
+          openPathChoice();
           showBanner('LOBO ALFA DERROTADO! Escolha sua Vocação Definitiva e contrate 1 Mercenário!');
           refreshAllUI();
           return;
@@ -3327,7 +3365,7 @@
           if (a.hp / a.maxHp > 0.55) continue;
           a.ultCd = U.cd;
           a.triggerAttackAnim(() => {
-            a.receiveHeal(a.maxHp * 0.3 + pow * 1.6, 0);
+            a.receiveHeal(a.maxHp * 0.3 + pow * 1.6, 0, a, 'ult');
             shockwaveRings.push({ x: a.x, y: a.y - 18, color: '#fde68a', maxR: 46, ttl: 0.5, maxTtl: 0.5 });
             spawnParticles(a.x, a.y - 22, '#fef08a', 16, 0);
           }, 'ULTIMATE');
@@ -3337,7 +3375,7 @@
           a.ultCd = U.cd;
           a.triggerAttackAnim(() => {
             for (const e of getLivingEnemies()) {
-              e.receiveDamage(pow * 1.6, a, true, false);
+              e.receiveDamage(pow * 1.6, a, true, false, 'ult');
               shockwaveRings.push({ x: e.x, y: e.y - 16, color: '#60a5fa', maxR: 40, ttl: 0.45, maxTtl: 0.45 });
               beams.push({ x: e.x, y: e.y, color: '#93c5fd', w: 14, ttl: 0.5, maxTtl: 0.5 });
             }
@@ -3347,14 +3385,14 @@
           a.triggerAttackAnim(() => {
             const tg = getLivingEnemies();
             for (const e of tg) for (let k = 0; k < 5; k++) arrowRain.push({ x: e.x + (Math.random() - 0.5) * 40, t: -k * 0.05 - Math.random() * 0.05, fall: 0.32 });
-            setTimeout(() => { for (const e of tg) if (!e.isDead) e.receiveDamage(pow * 1.7, a, false, false); }, 360);
+            setTimeout(() => { for (const e of tg) if (!e.isDead) e.receiveDamage(pow * 1.7, a, false, false, 'ult'); }, 360);
           }, 'ULTIMATE');
         } else {
           const near = enemies.filter(e => Math.abs(e.x - a.x) <= 95);
           if (!near.length) continue;
           a.ultCd = U.cd;
           a.triggerAttackAnim(() => {
-            for (const e of getLivingEnemies()) if (Math.abs(e.x - a.x) <= 95) e.receiveDamage(pow * 2.3, a, false, true);
+            for (const e of getLivingEnemies()) if (Math.abs(e.x - a.x) <= 95) e.receiveDamage(pow * 2.3, a, false, true, 'ult');
             shockwaveRings.push({ x: a.x + 30 * a.facing, y: a.y - 14, color: '#e0f2fe', maxR: 80, ttl: 0.45, maxTtl: 0.45 });
             triggerShake(3, 0.2);
           }, 'ULTIMATE');
@@ -3522,27 +3560,27 @@
         if (stance === 'SAINT') {
           const injured = getMostInjuredAlly();
           if (!injured) return false;
-          castAnim(() => injured.receiveHeal(pow * mult, 0.25));
+          castAnim(() => injured.receiveHeal(pow * mult, 0.25, healer, 'act'));
         } else if (stance === 'EXORCIST') {
           if (enemies.length === 0) return false;
           const target = enemies[0];
-          castAnim(() => target.receiveDamage(pow * mult, healer, true, true));
+          castAnim(() => target.receiveDamage(pow * mult, healer, true, true, 'act'));
         } else {
           if (enemies.length === 0) return false;
           const target = enemies[0];
-          castAnim(() => target.receiveDamage((pow + healer.getVit() * 0.4) * mult, healer, false, true)); // Monge: dano físico
+          castAnim(() => target.receiveDamage((pow + healer.getVit() * 0.4) * mult, healer, false, true, 'act')); // Monge: dano físico
         }
       } else if (slot === 3) {
         if (stance === 'SAINT') {
           const injured = getMostInjuredAlly();
           if (!injured) return false;
           castAnim(() => {
-            for (const a of getLivingAllies()) a.receiveHeal(pow * mult * 0.85, 0.30);
+            for (const a of getLivingAllies()) a.receiveHeal(pow * mult * 0.85, 0.30, healer, 'ult');
           });
         } else {
           if (enemies.length === 0) return false;
           castAnim(() => {
-            for (const e of [...enemies]) e.receiveDamage(pow * mult * 0.85, healer, stance !== 'MONK', true);
+            for (const e of [...enemies]) e.receiveDamage(pow * mult * 0.85, healer, stance !== 'MONK', true, 'ult');
           });
         }
       }
@@ -4028,7 +4066,7 @@
           }
           if (isThird) {
             const injured = getMostInjuredAlly();
-            if (injured) injured.receiveHeal(pow * pMult, 0.2);
+            if (injured) injured.receiveHeal(pow * pMult, 0.2, ally, 'pas');
           }
         });
       } else if (stance === 'EXORCIST') {
@@ -4039,7 +4077,7 @@
               if (isThird) {
                 const aoe = pow * pMult;
                 shockwaveRings.push({ x: target.x, y: target.y - 14, color: MAGIC_COL.EXORCIST, maxR: 60, ttl: 0.32, maxTtl: 0.32 });
-                for (const other of [...getLivingEnemies()]) if (Math.abs(other.x - target.x) <= 105) other.receiveDamage(aoe, ally, true);
+                for (const other of [...getLivingEnemies()]) if (Math.abs(other.x - target.x) <= 105) other.receiveDamage(aoe, ally, true, false, 'pas');
               }
             }, MAGIC_COL.EXORCIST, true);
           }
@@ -4047,7 +4085,7 @@
       } else {
         passiveAnim(() => {
           if (!target.isDead) target.receiveDamage(pow * 1.18 + vit * 0.35 + 9, ally, false);
-          if (isThird) ally.receiveHeal(pow * pMult, 0.15);
+          if (isThird) ally.receiveHeal(pow * pMult, 0.15, ally, 'pas');
         });
       }
     }
@@ -7694,7 +7732,7 @@
       arenaStart(rv);
     }
     function arenaStart(rv) {
-      state.arenaMode = { rival: rv }; fallenBodies = [];
+      state.arenaMode = { rival: rv }; fallenBodies = []; fightReset();
       document.getElementById('hud-root').classList.add('arena-hud'); // HUD da arena: só skills + conjuração automática
       if (state.activeDrawer >= 0) toggleDrawer(state.activeDrawer);
       state.waveTrans = null; state.isScrolling = false; state.isDefeated = false; state.isVictory = false; state.waveClearing = false;
@@ -8851,6 +8889,29 @@
       const inst = uid ? invGet(uid) : null;
       return inst && ITEMS_DB[inst.id] ? instView(inst) : null;
     }
+    // Poder de combate (combatPower, o mesmo da Arena) do personagem antes e depois de equipar o item da bolsa:
+    // tira o que sai do slot (arma de 2 mãos também tira o escudo; item na Mão E. tira a arma de 2 mãos) e soma o novo
+    function powerSwapLine(sIdx, inst) {
+      const ent = partySlots[sIdx]; if (!ent || typeof combatPower !== 'function') return '';
+      const eq = state.equippedSlots[sIdx] || {}, slot = ITEMS_DB[inst.id].slot;
+      const out = new Set();
+      if (slot === 'LEFT_HAND' && isTwoHanded(eq.RIGHT_HAND)) out.add(eq.RIGHT_HAND); else if (eq[slot]) out.add(eq[slot]);
+      if (slot === 'RIGHT_HAND' && ITEMS_DB[inst.id].twoHanded && eq.LEFT_HAND) out.add(eq.LEFT_HAND);
+      const d = { vit: 0, pow: 0, def: 0, spd: 0, res: 0 };
+      const addB = (b, s) => { for (const k in d) d[k] += s * (b[k] || 0); };
+      for (const uid of out) { const o = invGet(uid); if (o && ITEMS_DB[o.id]) addB(instBonuses(o), -1); }
+      addB(instBonuses(inst), 1);
+      const vit = ent.getVit() + d.vit;
+      const shim = {
+        maxHp: Math.round(BAL.hpBase + vit * BAL.hpPerVit),
+        getPow: () => ent.getPow() + d.pow, getDef: () => ent.getDef() + d.def, getRes: () => ent.getRes() + d.res,
+        getSpd: () => Math.max(0.35, Math.min(3.5, ent.getSpd() + d.spd)),
+      };
+      const base = { maxHp: Math.round(BAL.hpBase + ent.getVit() * BAL.hpPerVit), getPow: () => ent.getPow(), getDef: () => ent.getDef(), getRes: () => ent.getRes(), getSpd: () => ent.getSpd() };
+      const a = combatPower(base), b = combatPower(shim), diff = b - a, p = a ? Math.round(100 * diff / a) : 0;
+      const c = diff > 0 ? 'text-emerald-300' : diff < 0 ? 'text-rose-400' : 'text-slate-400';
+      return `<span class="text-slate-300">Poder:</span> ${a} → <span class="${c}">${b} (${diff > 0 ? '+' : ''}${p}%)</span>`;
+    }
     // diferença de atributos do item da bolsa em relação ao equipado
     function bonusDiffTip(b, e) {
       const keys = ['vit', 'pow', 'def'].concat((b.res || (e && e.res)) ? ['res'] : []);
@@ -8914,7 +8975,7 @@
           // comparação: o tooltip mostra ao lado o item equipado no mesmo slot do personagem selecionado
           const eqCmp = equippedForCompare(sIdx, it.slot);
           cell.dataset.tipCmp = eqCmp ? `${itemTipTitle(eqCmp)}<br>${bonusTip(eqCmp.bonuses)}` : '<span class="text-slate-400">Nada equipado neste slot</span>';
-          cell.dataset.tip = `${itemTipTitle(it)}<br>${bonusTip(it.bonuses)}<br><span class="text-slate-300">vs. equipado:</span> ${bonusDiffTip(it.bonuses, eqCmp && eqCmp.bonuses)}<br><span class="text-amber-300">${compat ? 'Clique 2x ou arraste até o slot do personagem para equipar' : (!classOk ? 'Classe incompatível' : `Requer nível ${it.lvl} (personagem nv. ${partySlots[sIdx].level})`)}</span><br><span class="text-rose-300">Arraste para fora da janela para destruir</span>`;
+          cell.dataset.tip = `${itemTipTitle(it)}<br>${bonusTip(it.bonuses)}<br><span class="text-slate-300">vs. equipado:</span> ${bonusDiffTip(it.bonuses, eqCmp && eqCmp.bonuses)}${compat ? '<br>' + powerSwapLine(sIdx, inst) : ''}<br><span class="text-amber-300">${compat ? 'Clique 2x ou arraste até o slot do personagem para equipar' : (!classOk ? 'Classe incompatível' : `Requer nível ${it.lvl} (personagem nv. ${partySlots[sIdx].level})`)}</span><br><span class="text-rose-300">Arraste para fora da janela para destruir</span>`;
           cell.innerHTML = itemIconHtml(it, 'w-[80%] h-[80%]') + itemBadgesHtml(it, lvlOk);
           cell.ondragstart = e => { e.dataTransfer.setData('text/plain', 'bag:' + inst.uid); e.dataTransfer.effectAllowed = 'move'; };
           cell.ondragend = e => askDestroyIfOutside(e, inst);
@@ -9384,10 +9445,6 @@
       putImg(document.getElementById('btn-system-menu'), 'settings');
       put(document.getElementById('btn-open-map'), 'map', 'w-4 h-4');
       const drawerImgs = ['team', 'quests', 'tree', 'bag', 'tavern', 'craft', 'collection', null];
-      document.querySelectorAll('[data-lock-path]').forEach(b => {
-        const old = b.querySelector('svg');
-        if (old) old.outerHTML = classIconHtml(b.dataset.lockPath, 'w-14 h-14');
-      });
       document.querySelectorAll('.drawer-btn').forEach(b => { if (drawerImgs[+b.dataset.drawer]) putImg(b, drawerImgs[+b.dataset.drawer]); });
       put(document.getElementById('btn-up-vit'), 'heart', 'w-7 h-7');
       put(document.getElementById('btn-up-pow'), 'power', 'w-7 h-7');
@@ -9435,10 +9492,48 @@
     document.getElementById('btn-up-spd').onclick = () => { if (partySlots[state.selectedSlot]?.spendPoint('spd')) refreshAllUI(); };
 
 
-    // Escolha irreversível de vocação pós-1-3
-    document.querySelectorAll('[data-lock-path]').forEach(btn => {
-      btn.onclick = () => {
-        const chosen = btn.dataset.lockPath;
+    // Escolha irreversível de vocação pós-1-5: cards com papel, tipo de dano, alcance, dificuldade e barras
+    // (Dano / Cura / Resistência); tocar seleciona e mostra as 3 skills; "Confirmar" trava (lockVocation).
+    const VOCATION_INFO = {
+      SAINT: { label: 'SANTO', color: '#facc15', role: 'Suporte: cura e acelera o time', dmg: 'Mágico', range: 'Distância', diff: 1,
+        good: 'Bom para quem quer um time que aguenta lutas longas sem cair.', bars: { dmg: 2, heal: 5, tough: 2 } },
+      EXORCIST: { label: 'EXORCISTA', color: '#c084fc', role: 'Dano mágico em área', dmg: 'Mágico', range: 'Distância', diff: 2,
+        good: 'Bom para quem gosta de limpar ondas inteiras de uma vez.', bars: { dmg: 5, heal: 1, tough: 2 } },
+      MONK: { label: 'MONGE', color: '#fb923c', role: 'Linha de frente: socos e regeneração', dmg: 'Físico', range: 'Corpo a corpo', diff: 2,
+        good: 'Bom para quem quer lutar na frente e se curar sozinho.', bars: { dmg: 4, heal: 2, tough: 4 } },
+    };
+    const DIFF_STARS = ['', 'Fácil', 'Médio', 'Difícil'];
+    let pathSel = null;
+    function renderPathChoice() {
+      const pips = (n, c) => [1, 2, 3, 4, 5].map(i => `<i style="display:inline-block;width:9px;height:6px;margin-right:2px;border-radius:2px;background:${i <= n ? c : 'rgba(148,163,184,.25)'}"></i>`).join('');
+      const bar = (lbl, n, c) => `<div class="flex items-center justify-between gap-1"><span class="ui-tiny text-slate-400">${lbl}</span><span>${pips(n, c)}</span></div>`;
+      document.getElementById('path-cards').innerHTML = Object.entries(VOCATION_INFO).map(([k, v]) => `
+        <button data-lock-path="${k}" class="icon-btn p-1.5 flex-col gap-0 items-stretch ui-btn" style="border-color:${pathSel === k ? v.color : 'rgba(100,116,139,.6)'};${pathSel === k ? `box-shadow:0 0 0 2px ${v.color}55, 0 0 14px ${v.color}55;` : ''}">
+          <div class="flex items-center justify-center gap-1.5">${classIconHtml(k, 'w-9 h-9')}<span class="ui-h2" style="color:${v.color}">${v.label}</span></div>
+          <span class="ui-tiny text-slate-200 leading-tight">${v.role}</span>
+          <span class="ui-tiny text-slate-400 leading-tight">${v.dmg} · ${v.range} · <span class="text-amber-300">${'★'.repeat(v.diff)}</span><span class="text-slate-600">${'★'.repeat(3 - v.diff)}</span> ${DIFF_STARS[v.diff]}</span>
+          <div class="mt-0.5 text-left">${bar('Dano', v.bars.dmg, v.color)}${bar('Cura', v.bars.heal, v.color)}${bar('Resistência', v.bars.tough, v.color)}</div>
+        </button>`).join('');
+      document.querySelectorAll('#path-cards [data-lock-path]').forEach(b => { b.onclick = () => { pathSel = b.dataset.lockPath; sfx.play('COIN'); renderPathChoice(); }; });
+      const det = document.getElementById('path-detail'), conf = document.getElementById('path-confirm');
+      const good = document.getElementById('path-good');
+      if (!pathSel) {
+        det.innerHTML = '<div class="ui-tiny text-slate-400 text-center py-3">Toque numa vocação para ver as habilidades.</div>';
+        good.textContent = '';
+        conf.disabled = true; conf.textContent = 'Escolha uma vocação';
+        return;
+      }
+      const v = VOCATION_INFO[pathSel], S = SKILLS_DB[pathSel];
+      det.innerHTML = '<div class="grid grid-cols-3 gap-1.5">' + [1, 2, 3].map(sl => `<div class="flex items-start gap-1.5">
+          <div class="w-7 h-7 shrink-0 rounded bg-slate-900 border border-amber-500/60 flex items-center justify-center">${skillIconHtml(pathSel, sl, 'w-6 h-6')}</div>
+          <div class="leading-tight"><div class="ui-tiny" style="color:${v.color}">${S.nodes[sl].title}</div><div class="ui-tiny text-slate-300">${S.nodes[sl].desc}</div></div></div>`).join('') + '</div>';
+      good.textContent = v.good;
+      conf.disabled = false; conf.textContent = 'Confirmar: ' + v.label;
+    }
+    function openPathChoice() { pathSel = null; renderPathChoice(); document.getElementById('modal-path-choice').classList.remove('hidden'); }
+    document.getElementById('path-confirm').onclick = () => { if (pathSel) lockVocation(pathSel); };
+    function lockVocation(chosen) {
+      {
         state.stance = chosen;
         state.postTutorialStance = chosen;
         state.slotClassTags[2] = chosen;
@@ -9458,8 +9553,8 @@
         toggleDrawer(4); // Abre Taverna de Mercenários
         showBanner('Vocação definida! Contrate 1 Mercenário Lv.1 para iniciar o Ato II!');
         refreshAllUI();
-      };
-    });
+      }
+    }
 
     // Mapa Mundial
     // Ícone da dificuldade: abre o seletor rápido (voltar a uma dificuldade menor para farmar, ou subir de novo)
@@ -10287,6 +10382,48 @@
     }
 
     // Vitória & Derrota
+    // ---- janela "Detalhes da luta" (dados em FIGHT, ver fightHit/fightHeal) ----
+    const FIGHT_SRC = [['atk', 'Ataque', '#94a3b8'], ['pas', 'Passiva', '#38bdf8'], ['act', 'Ativa', '#facc15'], ['ult', 'Ultimate', '#f472b6']];
+    let fightPausedTimer = 0;
+    function openFightSummary() {
+      const fmt = n => Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR');
+      const sum = o => o.atk + o.pas + o.act + o.ult;
+      // personagens do time atual primeiro (mesmo sem números), depois quem caiu/saiu no meio
+      const ents = [];
+      for (const s of [2, 1, 0]) if (partySlots[s]) ents.push(partySlots[s]);
+      for (const e of FIGHT.rows.keys()) if (!ents.includes(e)) ents.push(e);
+      const rows = ents.map(e => FIGHT.rows.get(e) || fightRow(e));
+      const totalDmg = rows.reduce((a, r) => a + sum(r.dmg), 0) || 1;
+      const seg = (o, tot) => `<div class="flex h-2.5 rounded overflow-hidden bg-slate-800">${FIGHT_SRC.map(([k, , c]) => o[k] > 0 ? `<i style="width:${100 * o[k] / tot}%;background:${c}"></i>` : '').join('')}</div>`;
+      const legend = (o, tot) => FIGHT_SRC.filter(([k]) => o[k] > 0).map(([k, l, c]) => `<span class="whitespace-nowrap"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:3px"></i>${l} ${Math.round(100 * o[k] / tot)}%</span>`).join(' ');
+      const pct = (part, tot) => tot > 0 ? Math.round(100 * part / tot) : 0;
+      document.getElementById('fight-body').innerHTML = rows.map(r => {
+        const e = r.ent, d = sum(r.dmg), h = sum(r.heal);
+        const who = e.isHealer ? (state.isPathLocked ? SKILLS_DB[state.stance].name.replace(/^O /, '') : e.name) : e.name;
+        const eqPow = e.equipPow || 0, eqDef = e.equipDef || 0, eqVit = e.equipVit || 0;
+        const gear = [eqPow ? `+${fmt(eqPow)} Poder (${pct(eqPow, e.getPow())}%)` : '', eqDef ? `+${fmt(eqDef)} Defesa (${pct(eqDef, e.getDef())}%)` : '', eqVit ? `+${fmt(eqVit)} Vitalidade (${pct(eqVit, e.getVit())}%)` : ''].filter(Boolean).join(' · ');
+        return `<div class="rounded-xl border border-slate-600/60 bg-slate-950/50 p-2">
+          <div class="flex items-baseline justify-between gap-2"><span class="ui-h2 text-amber-200">${who} <span class="ui-tiny text-slate-400">Nv ${e.level || 1}${e.isDead ? ' · caiu' : ''}</span></span>
+            <span class="ui-tiny text-slate-300">${pct(d, totalDmg)}% do dano do time</span></div>
+          <div class="ui-tiny text-slate-200 mt-1">Dano causado: <b class="text-rose-300">${fmt(d)}</b>${r.crit ? ` · críticos ${pct(r.crit, d)}%` : ''}${r.kills ? ` · ${r.kills} ${r.kills === 1 ? 'abate' : 'abates'}` : ''}</div>
+          ${d ? seg(r.dmg, d) + `<div class="ui-tiny text-slate-400 mt-0.5 flex flex-wrap gap-x-2">${legend(r.dmg, d)}</div>` : ''}
+          ${h ? `<div class="ui-tiny text-slate-200 mt-1">Cura feita: <b class="text-emerald-300">${fmt(h)}</b></div>${seg(r.heal, h)}<div class="ui-tiny text-slate-400 mt-0.5 flex flex-wrap gap-x-2">${legend(r.heal, h)}</div>` : ''}
+          <div class="ui-tiny text-slate-200 mt-1">Dano recebido: <b class="text-orange-300">${fmt(r.taken)}</b>${r.blocked ? ` · Defesa/Resistência bloquearam <b class="text-sky-300">${fmt(r.blocked)}</b> (${pct(r.blocked, r.blocked + r.taken)}%)` : ''}</div>
+          <div class="ui-tiny text-slate-400 mt-0.5">Equipamento: ${gear || 'nenhum bônus'}</div>
+        </div>`;
+      }).join('') || '<div class="ui-body text-slate-400">Nenhum dado nesta luta ainda.</div>';
+      const cfg = STAGES_DB[state.stageId] || { act: 1 };
+      document.getElementById('fight-sub').textContent = state.arenaMode ? 'Arena' : `Ato ${toRoman(displayAct(cfg))} · desde o início do ato ou da última tentativa`;
+      fightPausedTimer = state.autoModalTimer; state.autoModalTimer = 0; // segura o avanço automático enquanto lê
+      document.getElementById('modal-fight').classList.remove('hidden');
+    }
+    document.querySelectorAll('.btn-fight-sum').forEach(b => b.onclick = openFightSummary);
+    document.getElementById('fight-close').onclick = () => {
+      document.getElementById('modal-fight').classList.add('hidden');
+      if (fightPausedTimer > 0 && state.isVictory) state.autoModalTimer = Math.max(fightPausedTimer, 1.3);
+      fightPausedTimer = 0;
+    };
+
     document.getElementById('btn-vic-next').onclick = () => startStage((STAGES_DB[state.stageId] || STAGES_DB['1-1']).next);
     document.getElementById('btn-vic-repeat').onclick = () => startStage(actStartId(STAGES_DB[state.stageId] || STAGES_DB['1-1']));
     document.getElementById('btn-def-retry').onclick = () => startStage(state.stageId);
@@ -10654,8 +10791,7 @@
       // escolha irreversível de vocação após o 1-3
       const pathModal = document.getElementById('modal-path-choice');
       if (!pathModal.classList.contains('hidden')) {
-        const b = document.querySelector(`[data-lock-path="${ROBOT.st.stance}"]`) || document.querySelector('[data-lock-path]');
-        if (b) b.click();
+        lockVocation(VOCATION_INFO[ROBOT.st.stance] ? ROBOT.st.stance : 'SAINT');
         if (state.activeDrawer >= 0) toggleDrawer(state.activeDrawer);
         return;
       }
@@ -11599,6 +11735,8 @@
       const st = guideStep();
       const allowed = [gBox, ...((st.allow ? st.allow() : st.targets()) || [])].filter(Boolean);
       if (allowed.some(a => a.contains(e.target))) return;
+      // janelas que não podem ficar travadas por um guia (escolha da vocação, detalhes da luta)
+      if (e.target.closest && e.target.closest('#modal-path-choice, #modal-fight')) return;
       e.preventDefault(); e.stopPropagation();
     };
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'contextmenu']) {
@@ -11624,6 +11762,11 @@
     // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
     // =========================================================================
     const PATCH_NOTES = [
+      { v: 'Demo 1.0.4', d: '04/12/2026', items: [
+        ['new', 'Escolha de vocação com cards: papel, tipo de dano, alcance, dificuldade, barras de Dano/Cura/Resistência e as 3 habilidades de cada classe antes de confirmar', 'Vocation choice with cards: role, damage type, range, difficulty, Damage/Healing/Toughness bars and each class\'s 3 skills before you confirm'],
+        ['new', 'Detalhes da luta (na vitória e na derrota): dano por ataque, passiva, ativa e ultimate, críticos, cura, dano recebido e quanto a Defesa bloqueou', 'Fight details (on victory and defeat): damage by attack, passive, active and ultimate, crits, healing, damage taken and how much Defense blocked'],
+        ['new', 'Bolsa: a comparação mostra como o Poder do personagem muda ao equipar o item', 'Bag: the comparison shows how the character\'s Power changes if you equip the item'],
+      ] },
       { v: 'Demo 1.0.3', d: '04/12/2026', items: [
         ['fix', 'A opção Tremor de Impacto fica salva: não volta mais a ligar ao trocar o idioma ou reabrir o jogo', 'The Screen Shake option is now saved: it no longer turns back on after switching language or reopening the game'],
       ] },
@@ -11867,6 +12010,21 @@
       'O que aconteceu? (obrigatório)': 'What happened? (required)', 'Sugestão ou comentário (opcional)': 'Suggestion or comment (optional)',
       'Descreva o problema em poucas palavras.': 'Describe the problem in a few words.', 'Escolha as estrelas ou escreva algo.': 'Pick the stars or write something.',
       'Obrigado! Recebemos sua mensagem.': 'Thank you! We got your message.', 'Obrigado! Sem conexão agora: enviaremos depois.': 'Thank you! No connection right now: we will send it later.',
+      // ---- escolha de vocação (cards)
+      'O Lobo Alfa tombou! Toque numa vocação para ver as habilidades. A escolha não pode ser desfeita.': 'The Alpha Wolf has fallen! Tap a vocation to see its skills. This choice cannot be undone.',
+      'Toque numa vocação para ver as habilidades.': 'Tap a vocation to see its skills.', 'Escolha uma vocação': 'Choose a vocation', 'Confirmar:': 'Confirm:',
+      'Suporte: cura e acelera o time': 'Support: heals and speeds up the team', 'Dano mágico em área': 'Area magic damage',
+      'Linha de frente: socos e regeneração': 'Front line: punches and regeneration', 'Distância': 'Ranged', 'Corpo a corpo': 'Melee',
+      'Fácil': 'Easy', 'Médio': 'Medium', 'Cura': 'Healing', 'Resistência': 'Toughness',
+      'Bom para quem quer um time que aguenta lutas longas sem cair.': 'Good if you want a team that survives long fights.',
+      'Bom para quem gosta de limpar ondas inteiras de uma vez.': 'Good if you like wiping whole waves at once.',
+      'Bom para quem quer lutar na frente e se curar sozinho.': 'Good if you want to fight up front and heal yourself.',
+      // ---- detalhes da luta
+      'DETALHES DA LUTA': 'FIGHT DETAILS', 'Detalhes da luta': 'Fight details', 'do dano do time': 'of team damage', 'Dano causado:': 'Damage dealt:',
+      'críticos': 'crits', 'abates': 'kills', 'abate': 'kill', 'Cura feita:': 'Healing done:', 'Dano recebido:': 'Damage taken:', 'Defesa/Resistência bloquearam': 'Defense/Resistance blocked',
+      'Equipamento:': 'Gear:', 'nenhum bônus': 'no bonus', 'caiu': 'fell', 'Ataque': 'Attack', 'Ativa': 'Active',
+      'Nenhum dado nesta luta ainda.': 'No data for this fight yet.', 'desde o início do ato ou da última tentativa': 'since the start of the act or the last attempt',
+      'Poder:': 'Power:',
       'TOQUE PARA JOGAR': 'TAP TO PLAY', 'O jogo abre em tela cheia na horizontal': 'The game opens in fullscreen, in landscape',
       'Healer Hero — A luz que cura, a luz que purifica': 'Healer Hero — The light that heals, the light that purifies',
       'Carregando…': 'Loading…', 'Carregando': 'Loading', 'Carregando ranking…': 'Loading ranking…',
