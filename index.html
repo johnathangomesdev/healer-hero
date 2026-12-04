@@ -573,7 +573,7 @@
     .item-badge.lvl.bad { color: #fb7185; }
     .item-badge.plus { right: 1px; top: 1px; color: #fcd34d; }
     /* números do resumo da luta: o "0" da Titan One em tamanho pequeno parece um ponto */
-    #fight-body b { font-family: 'Inter', sans-serif; font-weight: 800; }
+    #fight-body b, .fight-mini b { font-family: 'Inter', sans-serif; font-weight: 800; }
 
     ::-webkit-scrollbar {
       width: 4px;
@@ -1228,7 +1228,8 @@
           <button id="btn-vic-repeat" class="icon-btn px-3 py-1.5 ui-btn">Repetir Ato</button>
           <button id="btn-vic-rank" class="hidden icon-btn px-3 py-1.5 ui-btn border-amber-400 text-amber-300">🏆 Ranking</button>
         </div>
-        <button class="btn-fight-sum icon-btn px-3 py-1 mt-2 ui-btn border-sky-400/70 text-sky-200">📊 Detalhes da luta</button>
+        <div class="fight-mini mt-2"></div>
+        <button class="btn-fight-sum icon-btn px-3 py-1 mt-1.5 ui-btn border-sky-400/70 text-sky-200">📊 Mais detalhes</button>
       </div>
     </div>
 
@@ -1240,7 +1241,8 @@
           <button id="btn-def-retry" class="icon-btn px-3 py-1.5 border-rose-400 text-rose-200 ui-btn">Tentar Fase</button>
           <button id="btn-def-act" class="icon-btn px-3 py-1.5 ui-btn">Início do Ato</button>
         </div>
-        <button class="btn-fight-sum icon-btn px-3 py-1 mt-2 ui-btn border-sky-400/70 text-sky-200">📊 Detalhes da luta</button>
+        <div class="fight-mini mt-2"></div>
+        <button class="btn-fight-sum icon-btn px-3 py-1 mt-1.5 ui-btn border-sky-400/70 text-sky-200">📊 Mais detalhes</button>
       </div>
     </div>
     <!-- MODAL: RESUMO DA LUTA (dano por origem, cura, dano recebido/bloqueado, peso do equipamento) -->
@@ -3181,6 +3183,7 @@
           state.isDefeated = true;
           sfx.play('DEFEAT');
           document.getElementById('modal-defeat').classList.remove('hidden');
+          renderFightMini();
         }
       }
       scheduleRefreshUI();
@@ -3296,6 +3299,7 @@
         onDifficultyCleared();
       }
       document.getElementById('modal-victory').classList.remove('hidden');
+      renderFightMini();
 
       if (state.isRepeat) {
         state.autoModalTimer = 1.3;
@@ -7238,6 +7242,23 @@
       c.restore();
     }
 
+    // só o rosto do personagem (mesmo desenho do preview, ampliado e enquadrado na cabeça)
+    function renderFaceThumb(cvs, ent) {
+      const R = hiRes(cvs);
+      const c = cvs.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, cvs.width, cvs.height);
+      c.imageSmoothingQuality = 'high';
+      const z = 1.55;
+      c.save();
+      c.translate(cvs.width * 0.5, cvs.height * 0.5 + FACE_Y * z * R);
+      c.scale(z * R, z * R);
+      const eq = ent.slotIndex >= 0 ? visEqOf(ent.slotIndex) : {};
+      const mockEnt = { rig: ent.rig, isVillager: ent.isVillager, isHealer: ent.isHealer, animTime: 0, isMoving: false, attackLunge: 0, attackArmRot: 0, bowDraw: 0, faction: 'ALLY', anim: null, hurtFlash: 0 };
+      try { drawMiniRigOnContext(c, mockEnt, eq, ent.isHealer ? state.stance : null); } catch (e) { }
+      c.restore();
+    }
+    const FACE_Y = 27; // altura do centro da cabeça acima dos pés, em unidades do desenho (o boneco mede ~37)
     function drawMiniRigOnContext(c, ent, eqSlots, stance) {
       withStickerOutline(c, (lg) => drawCartoonHuman(lg, ent, eqSlots, stance));
     }
@@ -10385,25 +10406,52 @@
     // ---- janela "Detalhes da luta" (dados em FIGHT, ver fightHit/fightHeal) ----
     const FIGHT_SRC = [['atk', 'Ataque', '#94a3b8'], ['pas', 'Passiva', '#38bdf8'], ['act', 'Ativa', '#facc15'], ['ult', 'Ultimate', '#f472b6']];
     let fightPausedTimer = 0;
-    function openFightSummary() {
-      const fmt = n => Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR');
-      const sum = o => o.atk + o.pas + o.act + o.ult;
-      // personagens do time atual primeiro (mesmo sem números), depois quem caiu/saiu no meio
+    // personagens do time atual primeiro (mesmo sem números), depois quem caiu/saiu no meio
+    function fightRowsList() {
       const ents = [];
       for (const s of [2, 1, 0]) if (partySlots[s]) ents.push(partySlots[s]);
       for (const e of FIGHT.rows.keys()) if (!ents.includes(e)) ents.push(e);
-      const rows = ents.map(e => FIGHT.rows.get(e) || fightRow(e));
+      return ents.map(e => FIGHT.rows.get(e) || fightRow(e));
+    }
+    const fightDmgOf = r => r.dmg.atk + r.dmg.pas + r.dmg.act + r.dmg.ult;
+    const fightName = e => e.isHealer ? (state.isPathLocked ? SKILLS_DB[state.stance].name.replace(/^O /, '') : e.name) : e.name;
+    // resumo curto direto na tela de vitória/derrota: rosto + barra de dano + valor (maior dano primeiro)
+    function renderFightMini() {
+      const fmt = n => Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR');
+      const rows = fightRowsList().sort((a, b) => fightDmgOf(b) - fightDmgOf(a));
+      const max = Math.max(1, ...rows.map(fightDmgOf));
+      const html = `<div class="ui-tiny text-slate-400 text-left mb-0.5">Dano causado</div>` + rows.map((r, i) => `
+        <div class="flex items-center gap-1.5 mb-1">
+          <div class="relative w-8 h-8 shrink-0 rounded-full overflow-hidden bg-slate-800 border border-slate-500/70">
+            <canvas data-face="${i}" width="32" height="32" class="block"></canvas>
+          </div>
+          <div class="flex-1 min-w-0 text-left">
+            <div class="ui-tiny text-slate-300 leading-none mb-0.5 truncate">${fightName(r.ent)}${r.ent.isDead ? ' <span class="text-rose-400">✝</span>' : ''}</div>
+            <div class="h-2.5 rounded bg-slate-800 overflow-hidden"><div class="h-full rounded" style="width:${100 * fightDmgOf(r) / max}%;background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div>
+          </div>
+          <b class="fight-val w-12 text-right text-amber-200 ui-tiny">${fmt(fightDmgOf(r))}</b>
+        </div>`).join('');
+      document.querySelectorAll('.fight-mini').forEach(box => {
+        if (box.closest('.hidden')) return; // só a janela aberta
+        box.innerHTML = html;
+        box.querySelectorAll('canvas[data-face]').forEach(cv => renderFaceThumb(cv, rows[+cv.dataset.face].ent));
+      });
+    }
+    function openFightSummary() {
+      const fmt = n => Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'pt-BR');
+      const sum = o => o.atk + o.pas + o.act + o.ult;
+      const rows = fightRowsList();
       const totalDmg = rows.reduce((a, r) => a + sum(r.dmg), 0) || 1;
       const seg = (o, tot) => `<div class="flex h-2.5 rounded overflow-hidden bg-slate-800">${FIGHT_SRC.map(([k, , c]) => o[k] > 0 ? `<i style="width:${100 * o[k] / tot}%;background:${c}"></i>` : '').join('')}</div>`;
       const legend = (o, tot) => FIGHT_SRC.filter(([k]) => o[k] > 0).map(([k, l, c]) => `<span class="whitespace-nowrap"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:3px"></i>${l} ${Math.round(100 * o[k] / tot)}%</span>`).join(' ');
       const pct = (part, tot) => tot > 0 ? Math.round(100 * part / tot) : 0;
       document.getElementById('fight-body').innerHTML = rows.map(r => {
         const e = r.ent, d = sum(r.dmg), h = sum(r.heal);
-        const who = e.isHealer ? (state.isPathLocked ? SKILLS_DB[state.stance].name.replace(/^O /, '') : e.name) : e.name;
+        const who = fightName(e);
         const eqPow = e.equipPow || 0, eqDef = e.equipDef || 0, eqVit = e.equipVit || 0;
         const gear = [eqPow ? `+${fmt(eqPow)} Poder (${pct(eqPow, e.getPow())}%)` : '', eqDef ? `+${fmt(eqDef)} Defesa (${pct(eqDef, e.getDef())}%)` : '', eqVit ? `+${fmt(eqVit)} Vitalidade (${pct(eqVit, e.getVit())}%)` : ''].filter(Boolean).join(' · ');
         return `<div class="rounded-xl border border-slate-600/60 bg-slate-950/50 p-2">
-          <div class="flex items-baseline justify-between gap-2"><span class="ui-h2 text-amber-200">${who} <span class="ui-tiny text-slate-400">Nv ${e.level || 1}${e.isDead ? ' · caiu' : ''}</span></span>
+          <div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="w-7 h-7 shrink-0 rounded-full overflow-hidden bg-slate-800 border border-slate-500/70 inline-block"><canvas data-fface="${rows.indexOf(r)}" width="28" height="28" class="block"></canvas></span><span class="ui-h2 text-amber-200">${who} <span class="ui-tiny text-slate-400">Nv ${e.level || 1}${e.isDead ? ' · caiu' : ''}</span></span></span>
             <span class="ui-tiny text-slate-300">${pct(d, totalDmg)}% do dano do time</span></div>
           <div class="ui-tiny text-slate-200 mt-1">Dano causado: <b class="text-rose-300">${fmt(d)}</b>${r.crit ? ` · críticos ${pct(r.crit, d)}%` : ''}${r.kills ? ` · ${r.kills} ${r.kills === 1 ? 'abate' : 'abates'}` : ''}</div>
           ${d ? seg(r.dmg, d) + `<div class="ui-tiny text-slate-400 mt-0.5 flex flex-wrap gap-x-2">${legend(r.dmg, d)}</div>` : ''}
@@ -10412,6 +10460,7 @@
           <div class="ui-tiny text-slate-400 mt-0.5">Equipamento: ${gear || 'nenhum bônus'}</div>
         </div>`;
       }).join('') || '<div class="ui-body text-slate-400">Nenhum dado nesta luta ainda.</div>';
+      document.querySelectorAll('#fight-body canvas[data-fface]').forEach(cv => renderFaceThumb(cv, rows[+cv.dataset.fface].ent));
       const cfg = STAGES_DB[state.stageId] || { act: 1 };
       document.getElementById('fight-sub').textContent = state.arenaMode ? 'Arena' : `Ato ${toRoman(displayAct(cfg))} · desde o início do ato ou da última tentativa`;
       fightPausedTimer = state.autoModalTimer; state.autoModalTimer = 0; // segura o avanço automático enquanto lê
@@ -11764,7 +11813,7 @@
     const PATCH_NOTES = [
       { v: 'Demo 1.0.4', d: '04/12/2026', items: [
         ['new', 'Escolha de vocação com cards: papel, tipo de dano, alcance, dificuldade, barras de Dano/Cura/Resistência e as 3 habilidades de cada classe antes de confirmar', 'Vocation choice with cards: role, damage type, range, difficulty, Damage/Healing/Toughness bars and each class\'s 3 skills before you confirm'],
-        ['new', 'Detalhes da luta (na vitória e na derrota): dano por ataque, passiva, ativa e ultimate, críticos, cura, dano recebido e quanto a Defesa bloqueou', 'Fight details (on victory and defeat): damage by attack, passive, active and ultimate, crits, healing, damage taken and how much Defense blocked'],
+        ['new', 'Vitória e derrota mostram o dano de cada personagem em barras; "Mais detalhes" abre tudo: ataque, passiva, ativa, ultimate, críticos, cura, dano recebido e quanto a Defesa bloqueou', 'Victory and defeat screens show each character\'s damage in bars; "More details" opens everything: attack, passive, active, ultimate, crits, healing, damage taken and how much Defense blocked'],
         ['new', 'Bolsa: a comparação mostra como o Poder do personagem muda ao equipar o item', 'Bag: the comparison shows how the character\'s Power changes if you equip the item'],
       ] },
       { v: 'Demo 1.0.3', d: '04/12/2026', items: [
@@ -12020,7 +12069,7 @@
       'Bom para quem gosta de limpar ondas inteiras de uma vez.': 'Good if you like wiping whole waves at once.',
       'Bom para quem quer lutar na frente e se curar sozinho.': 'Good if you want to fight up front and heal yourself.',
       // ---- detalhes da luta
-      'DETALHES DA LUTA': 'FIGHT DETAILS', 'Detalhes da luta': 'Fight details', 'do dano do time': 'of team damage', 'Dano causado:': 'Damage dealt:',
+      'DETALHES DA LUTA': 'FIGHT DETAILS', 'Detalhes da luta': 'Fight details', 'Mais detalhes': 'More details', 'Dano causado': 'Damage dealt', 'do dano do time': 'of team damage', 'Dano causado:': 'Damage dealt:',
       'críticos': 'crits', 'abates': 'kills', 'abate': 'kill', 'Cura feita:': 'Healing done:', 'Dano recebido:': 'Damage taken:', 'Defesa/Resistência bloquearam': 'Defense/Resistance blocked',
       'Equipamento:': 'Gear:', 'nenhum bônus': 'no bonus', 'caiu': 'fell', 'Ataque': 'Attack', 'Ativa': 'Active',
       'Nenhum dado nesta luta ainda.': 'No data for this fight yet.', 'desde o início do ato ou da última tentativa': 'since the start of the act or the last attempt',
