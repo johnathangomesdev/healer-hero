@@ -594,7 +594,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0.4 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.5 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -7205,6 +7205,18 @@
     const classIconHtml = (stance, cls = 'w-6 h-6') => CLASS_LOGO[stance]
       ? `<img src="${CLASS_LOGO[stance]}" alt="" draggable="false" class="${cls} object-contain pointer-events-none select-none" style="filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))">`
       : skSvg(CLASS_ICONS[stance], cls);
+    // ícones dos mercenários (icons/merc-*.png, recortados com tools/recortar_icones_classe.py)
+    const MERC_LOGO = { VANGUARD_WARRIOR: 'icons/merc-vanguard.png', PALADIN: 'icons/merc-paladin.png', ELVEN_ARCHER: 'icons/merc-archer.png', MAGE: 'icons/merc-mage.png', BARBARIAN: 'icons/merc-barbarian.png' };
+    // ícone de qualquer personagem do jogador: entidade em luta ou membro de time da arena ({healer, stance, mercKey, rig, name})
+    // herói = classe; mercenário = MERC_LOGO; Pai (TANK) = guerreiro; Filha/arqueiros = arco; Mago = cajado
+    function charLogoSrc(o) {
+      if (!o) return CLASS_LOGO.SAINT;
+      if (o.isHealer || o.healer) return CLASS_LOGO[o.isHealer ? state.stance : o.stance] || CLASS_LOGO.SAINT;
+      if (o.mercKey && MERC_LOGO[o.mercKey]) return MERC_LOGO[o.mercKey];
+      if (o.classTag === 'PALADIN' || String(o.name || '').includes('Paladino')) return MERC_LOGO.PALADIN;
+      return ({ TANK: MERC_LOGO.VANGUARD_WARRIOR, ARCHER: MERC_LOGO.ELVEN_ARCHER, MAGE: MERC_LOGO.MAGE }[o.rig]) || MERC_LOGO.VANGUARD_WARRIOR;
+    }
+    const charLogoHtml = (o, cls = 'w-6 h-6') => `<img src="${charLogoSrc(o)}" alt="" draggable="false" class="${cls} object-contain pointer-events-none select-none" style="filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))">`;
 
     let _lastSkillBarKey = '';
     function updateSkillBarIcons() {
@@ -7242,23 +7254,6 @@
       c.restore();
     }
 
-    // só o rosto do personagem (mesmo desenho do preview, ampliado e enquadrado na cabeça)
-    function renderFaceThumb(cvs, ent) {
-      const R = hiRes(cvs);
-      const c = cvs.getContext('2d');
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, cvs.width, cvs.height);
-      c.imageSmoothingQuality = 'high';
-      const z = 1.55;
-      c.save();
-      c.translate(cvs.width * 0.5, cvs.height * 0.5 + FACE_Y * z * R);
-      c.scale(z * R, z * R);
-      const eq = ent.slotIndex >= 0 ? visEqOf(ent.slotIndex) : {};
-      const mockEnt = { rig: ent.rig, isVillager: ent.isVillager, isHealer: ent.isHealer, animTime: 0, isMoving: false, attackLunge: 0, attackArmRot: 0, bowDraw: 0, faction: 'ALLY', anim: null, hurtFlash: 0 };
-      try { drawMiniRigOnContext(c, mockEnt, eq, ent.isHealer ? state.stance : null); } catch (e) { }
-      c.restore();
-    }
-    const FACE_Y = 27; // altura do centro da cabeça acima dos pés, em unidades do desenho (o boneco mede ~37)
     function drawMiniRigOnContext(c, ent, eqSlots, stance) {
       withStickerOutline(c, (lg) => drawCartoonHuman(lg, ent, eqSlots, stance));
     }
@@ -8024,7 +8019,7 @@
       arenaPrewarm();
     }
     const arenaCard = (m, extra = '') => m
-      ? `<div class="ar-card">${m.healer ? classIconHtml(m.stance, 'ar-card-ico') : ''}<b>${escH(arenaCls(m))}</b><small>Nv ${m.level} · poder ${(m.power || memPower(m)).toLocaleString('pt-BR')}</small>${extra}</div>`
+      ? `<div class="ar-card">${charLogoHtml(m, 'ar-card-ico')}<b>${escH(arenaCls(m))}</b><small>Nv ${m.level} · poder ${(m.power || memPower(m)).toLocaleString('pt-BR')}</small>${extra}</div>`
       : `<div class="ar-card ar-empty"><small>vazio</small>${extra}</div>`;
     function renderArenaOnline() {
       const U = ARENA_UI, me = U.me, rk = U.rk; if (!me || !rk) return;
@@ -8460,7 +8455,7 @@
 
           card.innerHTML = `
             <div class="w-full flex items-center justify-between ui-h2">
-              <span class="text-slate-200 truncate">${ally.name.split(' ')[0]}</span>
+              <span class="flex items-center gap-1 min-w-0">${charLogoHtml(ally, 'w-5 h-5 shrink-0')}<span class="text-slate-200 truncate">${ally.name.split(' ')[0]}</span></span>
               <span class="ui-num text-amber-300">Lv.${ally.level}</span>
             </div>
             <canvas class="team-preview-cvs my-0.5" width="44" height="50"></canvas>
@@ -9129,7 +9124,7 @@
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between">
-              <span class="ui-h2 text-slate-100 truncate">${m.name}</span>
+              <span class="flex items-center gap-1 min-w-0">${charLogoHtml({ mercKey: mKey }, 'w-6 h-6 shrink-0')}<span class="ui-h2 text-slate-100 truncate">${m.name}</span></span>
               <span class="ui-tiny px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-700">Lv.1</span>
             </div>
             <div class="ui-body text-amber-300">${m.classLabel}</div>
@@ -10422,9 +10417,7 @@
       const max = Math.max(1, ...rows.map(fightDmgOf));
       const html = `<div class="ui-tiny text-slate-400 text-left mb-0.5">Dano causado</div>` + rows.map((r, i) => `
         <div class="flex items-center gap-1.5 mb-1">
-          <div class="relative w-8 h-8 shrink-0 rounded-full overflow-hidden bg-slate-800 border border-slate-500/70">
-            <canvas data-face="${i}" width="32" height="32" class="block"></canvas>
-          </div>
+          ${charLogoHtml(r.ent, 'w-8 h-8 shrink-0')}
           <div class="flex-1 min-w-0 text-left">
             <div class="ui-tiny text-slate-300 leading-none mb-0.5 truncate">${fightName(r.ent)}${r.ent.isDead ? ' <span class="text-rose-400">✝</span>' : ''}</div>
             <div class="h-2.5 rounded bg-slate-800 overflow-hidden"><div class="h-full rounded" style="width:${100 * fightDmgOf(r) / max}%;background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div>
@@ -10434,7 +10427,6 @@
       document.querySelectorAll('.fight-mini').forEach(box => {
         if (box.closest('.hidden')) return; // só a janela aberta
         box.innerHTML = html;
-        box.querySelectorAll('canvas[data-face]').forEach(cv => renderFaceThumb(cv, rows[+cv.dataset.face].ent));
       });
     }
     function openFightSummary() {
@@ -10451,7 +10443,7 @@
         const eqPow = e.equipPow || 0, eqDef = e.equipDef || 0, eqVit = e.equipVit || 0;
         const gear = [eqPow ? `+${fmt(eqPow)} Poder (${pct(eqPow, e.getPow())}%)` : '', eqDef ? `+${fmt(eqDef)} Defesa (${pct(eqDef, e.getDef())}%)` : '', eqVit ? `+${fmt(eqVit)} Vitalidade (${pct(eqVit, e.getVit())}%)` : ''].filter(Boolean).join(' · ');
         return `<div class="rounded-xl border border-slate-600/60 bg-slate-950/50 p-2">
-          <div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="w-7 h-7 shrink-0 rounded-full overflow-hidden bg-slate-800 border border-slate-500/70 inline-block"><canvas data-fface="${rows.indexOf(r)}" width="28" height="28" class="block"></canvas></span><span class="ui-h2 text-amber-200">${who} <span class="ui-tiny text-slate-400">Nv ${e.level || 1}${e.isDead ? ' · caiu' : ''}</span></span></span>
+          <div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5">${charLogoHtml(e, 'w-7 h-7 shrink-0')}<span class="ui-h2 text-amber-200">${who} <span class="ui-tiny text-slate-400">Nv ${e.level || 1}${e.isDead ? ' · caiu' : ''}</span></span></span>
             <span class="ui-tiny text-slate-300">${pct(d, totalDmg)}% do dano do time</span></div>
           <div class="ui-tiny text-slate-200 mt-1">Dano causado: <b class="text-rose-300">${fmt(d)}</b>${r.crit ? ` · críticos ${pct(r.crit, d)}%` : ''}${r.kills ? ` · ${r.kills} ${r.kills === 1 ? 'abate' : 'abates'}` : ''}</div>
           ${d ? seg(r.dmg, d) + `<div class="ui-tiny text-slate-400 mt-0.5 flex flex-wrap gap-x-2">${legend(r.dmg, d)}</div>` : ''}
@@ -10459,9 +10451,7 @@
           <div class="ui-tiny text-slate-200 mt-1">Dano recebido: <b class="text-orange-300">${fmt(r.taken)}</b>${r.blocked ? ` · Defesa/Resistência bloquearam <b class="text-sky-300">${fmt(r.blocked)}</b> (${pct(r.blocked, r.blocked + r.taken)}%)` : ''}</div>
           <div class="ui-tiny text-slate-400 mt-0.5">Equipamento: ${gear || 'nenhum bônus'}</div>
         </div>`;
-      }).join('') || '<div class="ui-body text-slate-400">Nenhum dado nesta luta ainda.</div>';
-      document.querySelectorAll('#fight-body canvas[data-fface]').forEach(cv => renderFaceThumb(cv, rows[+cv.dataset.fface].ent));
-      const cfg = STAGES_DB[state.stageId] || { act: 1 };
+      }).join('') || '<div class="ui-body text-slate-400">Nenhum dado nesta luta ainda.</div>';      const cfg = STAGES_DB[state.stageId] || { act: 1 };
       document.getElementById('fight-sub').textContent = state.arenaMode ? 'Arena' : `Ato ${toRoman(displayAct(cfg))} · desde o início do ato ou da última tentativa`;
       fightPausedTimer = state.autoModalTimer; state.autoModalTimer = 0; // segura o avanço automático enquanto lê
       document.getElementById('modal-fight').classList.remove('hidden');
@@ -11811,6 +11801,9 @@
     // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
     // =========================================================================
     const PATCH_NOTES = [
+      { v: 'Demo 1.0.5', d: '04/12/2026', items: [
+        ['new', 'Ícones novos para Guerreiro, Paladino, Arqueira e Mago: no Time, na Taverna, na Arena e no resumo de dano', 'New icons for Warrior, Paladin, Archer and Mage: in the Team, Tavern, Arena and damage summary'],
+      ] },
       { v: 'Demo 1.0.4', d: '04/12/2026', items: [
         ['new', 'Escolha de vocação com cards: papel, tipo de dano, alcance, dificuldade, barras de Dano/Cura/Resistência e as 3 habilidades de cada classe antes de confirmar', 'Vocation choice with cards: role, damage type, range, difficulty, Damage/Healing/Toughness bars and each class\'s 3 skills before you confirm'],
         ['new', 'Vitória e derrota mostram o dano de cada personagem em barras; "Mais detalhes" abre tudo: ataque, passiva, ativa, ultimate, críticos, cura, dano recebido e quanto a Defesa bloqueou', 'Victory and defeat screens show each character\'s damage in bars; "More details" opens everything: attack, passive, active, ultimate, crits, healing, damage taken and how much Defense blocked'],
