@@ -23,6 +23,9 @@
     /* ================= MENU INICIAL ================= */
     #game-viewport { container-type: size; }
     #main-menu { position: absolute; inset: 0; z-index: 60; background: #12060a; }
+    #demo-notice { position: absolute; right: 2.2%; bottom: 5%; z-index: 6; width: min(34%, 380px); display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 22px; background: rgba(20,8,12,.82); border: 2px solid #fbbf24; color: #fde68a; font: 600 15px/1.25 system-ui, sans-serif; text-align: left; pointer-events: none; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+    #demo-notice b { flex: none; padding: 3px 12px; border-radius: 14px; background: #fbbf24; color: #2a1305; letter-spacing: 1.5px; font-weight: 900; }
+    #main-menu:has(#menu-settings:not(.hidden)) #demo-notice, #main-menu:has(#modal-ranking:not(.hidden)) #demo-notice { display: none; }
     #menu-canvas { width: 100%; height: 100%; display: block; }
     #menu-title-wrap { position: absolute; left: 0; right: 0; top: 4%; text-align: center; pointer-events: none; }
     #menu-title-art { margin: 0; line-height: 0; }
@@ -594,7 +597,7 @@
 <body>
   <!-- versão: aumente GAME_VERSION a cada atualização publicada -->
   <div id="game-version"></div>
-  <script>const GAME_VERSION = 'Demo 1.0.5 · 04/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
+  <script>const GAME_VERSION = 'Demo 1.0.6 · 18/12/2026'; document.getElementById('game-version').textContent = GAME_VERSION;</script>
   <!-- ===== Tela de carregamento: logo da Steamboat Studio + barra de progresso ===== -->
   <style>
     #sb-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
@@ -681,6 +684,7 @@
         <!-- arte do título (icons/title.png, de assets/titulo_original.png por tools/titulo_fundo_branco.py) -->
         <h1 id="menu-title-art"><img src="icons/title.png" alt="Healer Hero — A luz que cura, a luz que purifica" draggable="false"></h1>
       </div>
+      <div id="demo-notice"><b>DEMO</b><span>Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.</span></div>
       <div id="menu-buttons">
         <button id="menu-btn-start" class="menu-btn primary">Iniciar</button>
         <button id="menu-btn-continue" class="menu-btn">Continuar</button>
@@ -11801,6 +11805,9 @@
     // uma entrada NO TOPO: { v: versão, d: data, items: [[tipo, 'texto PT', 'texto EN']] }, tipo = new | fix | chg.
     // =========================================================================
     const PATCH_NOTES = [
+      { v: 'Demo 1.0.6', d: '18/12/2026', items: [
+        ['new', 'Aviso de DEMO no menu inicial: o jogo está em desenvolvimento e pode ter bugs e mudanças', 'DEMO notice on the main menu: the game is in development and may have bugs and changes'],
+      ] },
       { v: 'Demo 1.0.5', d: '04/12/2026', items: [
         ['new', 'Ícones novos para Guerreiro, Paladino, Arqueira e Mago: no Time, na Taverna, na Arena e no resumo de dano', 'New icons for Warrior, Paladin, Archer and Mage: in the Team, Tavern, Arena and damage summary'],
       ] },
@@ -12035,7 +12042,7 @@
     const LANG = (() => { try { const s = localStorage.getItem('hh_lang'); if (s === 'pt' || s === 'en') return s; } catch (e) { } return /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en'; })();
     const I18N_EN = {
       // ---- menu inicial / configurações / saves
-      'Iniciar': 'Start', 'Continuar': 'Continue', 'Configurações': 'Settings', 'CONFIGURAÇÕES': 'SETTINGS', 'Sair': 'Quit', 'Voltar': 'Back', '✖ Voltar': '✖ Back',
+      'Versão de demonstração. O jogo ainda está em desenvolvimento: pode ter bugs e mudanças, e o progresso pode ser reiniciado.': 'Demo version. The game is still in development: it may have bugs and changes, and progress may be reset.', 'Iniciar': 'Start', 'Continuar': 'Continue', 'Configurações': 'Settings', 'CONFIGURAÇÕES': 'SETTINGS', 'Sair': 'Quit', 'Voltar': 'Back', '✖ Voltar': '✖ Back',
       'Efeitos': 'Effects', 'Música': 'Music', 'Volume dos efeitos': 'Effects volume', 'Volume da música': 'Music volume', 'Tremor de Impacto': 'Screen Shake', 'Idioma': 'Language',
       'ESCOLHA O SAVE': 'CHOOSE A SAVE', 'Save manual': 'Manual save', 'Autosave': 'Autosave', 'Vazio': 'Empty', 'jogados': 'played', 'da nuvem': 'from the cloud',
       'deste aparelho pelo da nuvem (mais novo)?': 'on this device with the cloud one (newer)?', 'Trocar o': 'Replace the',
